@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\ClosedYearAttachmentOverridden;
 use App\Models\Activity;
 use App\Models\Attachment;
+use App\Models\Award;
 use App\Models\File;
 use App\Models\OfficialOrder;
 use App\Models\Project;
@@ -326,6 +327,10 @@ class FileUploadService
         }
 
         if ($attachable instanceof OfficialOrder) {
+            return $attachable->academicYear;
+        }
+
+        if ($attachable instanceof Award) {
             return $attachable->academicYear;
         }
 

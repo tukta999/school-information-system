@@ -30,6 +30,21 @@
                         <span>นักเรียน</span>
                     </a>
                 @endcan
+                @canany(['awards.students.view', 'awards.school.view'])
+                    <div class="px-3 pt-3 pb-1 text-uppercase small text-white-50">รางวัล</div>
+                    @can('awards.students.view')
+                        <a href="{{ route('awards.students.index') }}" class="nav-link {{ request()->routeIs('awards.students.*') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
+                            <i class="bi bi-award"></i>
+                            <span>รางวัลนักเรียน</span>
+                        </a>
+                    @endcan
+                    @can('awards.school.view')
+                        <a href="{{ route('awards.school.index') }}" class="nav-link {{ request()->routeIs('awards.school.*') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
+                            <i class="bi bi-award"></i>
+                            <span>รางวัลสถานศึกษา</span>
+                        </a>
+                    @endcan
+                @endcanany
             </nav>
         </aside>
 
