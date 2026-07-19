@@ -109,6 +109,124 @@ class StudentControllerTest extends TestCase
         $response->assertOk();
     }
 
+    // --- Academic year dropdown filtering ---
+
+    public function test_index_academic_year_dropdown_excludes_years_before_2566(): void
+    {
+        $validYear = AcademicYear::create([
+            'year_be' => 2567,
+            'status' => 'open',
+        ]);
+        $this->enrolledStudent($validYear);
+
+        $invalidYear = AcademicYear::factory()->open()->create();
+
+        $response = $this->actingAs($this->userWithRole('admin'))
+            ->get(route('students.index'));
+
+        $response->assertOk();
+        $academicYears = $response->viewData('academicYears');
+
+        $this->assertTrue($academicYears->contains('id', $validYear->id));
+        $this->assertFalse($academicYears->contains('id', $invalidYear->id));
+        $this->assertTrue($academicYears->every(fn (AcademicYear $year) => $year->year_be >= 2566));
+    }
+
+    public function test_create_form_academic_year_dropdown_excludes_years_before_2566(): void
+    {
+        $validYear = AcademicYear::create([
+            'year_be' => 2568,
+            'status' => 'open',
+        ]);
+        $invalidYear = AcademicYear::factory()->open()->create();
+
+        $response = $this->actingAs($this->userWithRole('admin'))
+            ->get(route('students.create'));
+
+        $response->assertOk();
+        $academicYears = $response->viewData('academicYears');
+
+        $this->assertTrue($academicYears->contains('id', $validYear->id));
+        $this->assertFalse($academicYears->contains('id', $invalidYear->id));
+    }
+
+    public function test_show_available_years_dropdown_excludes_years_before_2566(): void
+    {
+        $year = AcademicYear::create(['year_be' => 2566, 'status' => 'open']);
+        $enrollment = $this->enrolledStudent($year);
+
+        $invalidYear = AcademicYear::factory()->open()->create();
+
+        $response = $this->actingAs($this->userWithRole('admin'))
+            ->get(route('students.show', $enrollment->student_id));
+
+        $response->assertOk();
+        $availableYears = $response->viewData('availableYears');
+
+        $this->assertFalse($availableYears->contains('id', $invalidYear->id));
+        $this->assertTrue($availableYears->every(fn (AcademicYear $year) => $year->year_be >= 2566));
+    }
+
+    public function test_create_class_group_modal_has_no_nested_form_and_buttons_are_type_button(): void
+    {
+        AcademicYear::factory()->open()->create();
+
+        $response = $this->actingAs($this->userWithRole('admin'))
+            ->get(route('students.create'));
+
+        $response->assertOk();
+
+        $html = $response->getContent();
+        $modalStart = strpos($html, 'id="createClassGroupModal-create"');
+        $this->assertNotFalse($modalStart, 'ไม่พบ modal สร้างห้องเรียนในหน้า create');
+
+        $modalEnd = strpos($html, '</main>', $modalStart);
+        $modalHtml = substr($html, $modalStart, ($modalEnd ?: strlen($html)) - $modalStart);
+
+        $this->assertStringNotContainsString('<form', $modalHtml, 'Modal สร้างห้องเรียนต้องไม่มี <form> ซ้อนอยู่ในฟอร์มนักเรียนหลัก');
+
+        preg_match_all('/<button[^>]*data-(?:create-submit|bs-dismiss="modal")[^>]*>/', $modalHtml, $modalButtons);
+        $this->assertNotEmpty($modalButtons[0], 'ไม่พบปุ่มภายใน modal สร้างห้องเรียน');
+        foreach ($modalButtons[0] as $buttonTag) {
+            $this->assertMatchesRegularExpression('/type="button"/', $buttonTag, "ปุ่มใน modal ต้องเป็น type=\"button\": {$buttonTag}");
+        }
+
+        $this->assertMatchesRegularExpression(
+            '/<button[^>]*data-bs-toggle="modal"[^>]*type="button"|<button[^>]*type="button"[^>]*data-bs-toggle="modal"/',
+            $html,
+            'ปุ่มเปิด modal (+ สร้างห้องเรียน) ต้องเป็น type="button"'
+        );
+    }
+
+    public function test_edit_class_group_modal_fields_have_no_required_attribute(): void
+    {
+        $year = AcademicYear::factory()->open()->create();
+        $enrollment = $this->enrolledStudent($year);
+
+        // Modal สร้างห้องเรียนถูก include อยู่ภายในฟอร์มแก้ไขนักเรียนหลัก (ไม่มี <form> ซ้อน)
+        // และซ่อนด้วย display:none จนกว่าจะเปิด modal ถ้าฟิลด์ในนี้มี required
+        // browser จะ block การ submit ฟอร์มหลักแบบเงียบ ๆ เพราะ focus ฟิลด์ที่ถูกซ่อนไม่ได้
+        $response = $this->actingAs($this->userWithRole('admin'))
+            ->get(route('students.edit', $enrollment->student));
+
+        $response->assertOk();
+
+        $html = $response->getContent();
+        $modalStart = strpos($html, 'id="createClassGroupModal-edit"');
+        $this->assertNotFalse($modalStart, 'ไม่พบ modal สร้างห้องเรียนในหน้า edit');
+
+        $modalEnd = strpos($html, '</main>', $modalStart);
+        $modalHtml = substr($html, $modalStart, ($modalEnd ?: strlen($html)) - $modalStart);
+
+        preg_match('/<select[^>]*data-new-grade-level[^>]*>/', $modalHtml, $gradeLevelTag);
+        preg_match('/<input[^>]*data-new-room-number[^>]*>/', $modalHtml, $roomNumberTag);
+
+        $this->assertNotEmpty($gradeLevelTag, 'ไม่พบฟิลด์ชั้นในโมดัลสร้างห้องเรียน');
+        $this->assertNotEmpty($roomNumberTag, 'ไม่พบฟิลด์เลขห้องในโมดัลสร้างห้องเรียน');
+        $this->assertDoesNotMatchRegularExpression('/\brequired\b/', $gradeLevelTag[0], 'ฟิลด์ชั้นในโมดัลต้องไม่มี required เพราะจะ block การ submit ฟอร์มหลัก');
+        $this->assertDoesNotMatchRegularExpression('/\brequired\b/', $roomNumberTag[0], 'ฟิลด์เลขห้องในโมดัลต้องไม่มี required เพราะจะ block การ submit ฟอร์มหลัก');
+    }
+
     public function test_super_admin_bypasses_all_permission_checks(): void
     {
         $superAdmin = $this->userWithRole('super_admin');
@@ -137,8 +255,7 @@ class StudentControllerTest extends TestCase
             'last_name' => 'ระบบ',
             'status' => Student::STATUS_ACTIVE,
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 5,
             'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -167,8 +284,7 @@ class StudentControllerTest extends TestCase
             'last_name' => 'ระบบ',
             'status' => Student::STATUS_ACTIVE,
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 1,
             'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -190,13 +306,12 @@ class StudentControllerTest extends TestCase
             'last_name' => 'ระบบ',
             'status' => Student::STATUS_ACTIVE,
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 1,
             'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
 
-        $response->assertSessionHasErrors('room_number');
+        $response->assertSessionHasErrors('class_group_id');
     }
 
     public function test_staff_cannot_create_student(): void
@@ -212,8 +327,7 @@ class StudentControllerTest extends TestCase
             'last_name' => 'ระบบ',
             'status' => Student::STATUS_ACTIVE,
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 1,
             'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -227,7 +341,7 @@ class StudentControllerTest extends TestCase
         $year = AcademicYear::factory()->open()->create();
         $enrollment = $this->enrolledStudent($year);
         $student = $enrollment->student;
-        $classGroup = $enrollment->classGroup;
+        $newClassGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
 
         $response = $this->actingAs($admin)->put(route('students.update', $student), [
             'student_code' => $student->student_code,
@@ -236,14 +350,19 @@ class StudentControllerTest extends TestCase
             'last_name' => $student->last_name,
             'status' => Student::STATUS_ACTIVE,
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
-            'student_number' => $enrollment->student_number,
-            'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+            'class_group_id' => $newClassGroup->id,
+            'student_number' => 99,
+            'enrollment_status' => StudentEnrollment::STATUS_TRANSFERRED,
         ]);
 
         $response->assertRedirect(route('students.show', $student));
+        $response->assertSessionHasNoErrors();
         $this->assertEquals('ชื่อใหม่', $student->refresh()->first_name);
+
+        $enrollment->refresh();
+        $this->assertEquals($newClassGroup->id, $enrollment->class_group_id);
+        $this->assertEquals(99, $enrollment->student_number);
+        $this->assertEquals(StudentEnrollment::STATUS_TRANSFERRED, $enrollment->status);
     }
 
     public function test_toggle_status_flips_active_and_inactive_without_deleting(): void
@@ -353,8 +472,7 @@ class StudentControllerTest extends TestCase
             'last_name' => $student->last_name,
             'status' => Student::STATUS_ACTIVE,
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => $enrollment->student_number,
             'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -384,8 +502,7 @@ class StudentControllerTest extends TestCase
             'last_name' => $student->last_name,
             'status' => Student::STATUS_ACTIVE,
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => $enrollment->student_number,
             'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
         ]);

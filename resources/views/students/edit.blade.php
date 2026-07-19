@@ -38,23 +38,22 @@
             <hr class="my-4">
             <h2 class="h6 fw-semibold mb-3">ข้อมูลการลงทะเบียนปีการศึกษา</h2>
 
-            <input type="hidden" name="academic_year_id" value="{{ $currentEnrollment->academic_year_id }}">
+            <input type="hidden" id="academic_year_id_fixed" name="academic_year_id" value="{{ $currentEnrollment->academic_year_id }}">
 
             <div class="row g-3 mb-3">
                 <div class="col-12 col-md-3">
                     <label class="form-label">ปีการศึกษา</label>
                     <input type="text" class="form-control" value="พ.ศ. {{ $currentEnrollment->academicYear->year_be }}" disabled>
                 </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">ชั้น</label>
-                    <input type="number" name="grade_level" min="1" max="6" value="{{ old('grade_level', $currentEnrollment->classGroup->grade_level) }}" class="form-control @error('grade_level') is-invalid @enderror" required @disabled(! $canEdit)>
-                    @error('grade_level') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
-                <div class="col-6 col-md-2">
-                    <label class="form-label">ห้อง</label>
-                    <input type="number" name="room_number" min="1" max="99" value="{{ old('room_number', $currentEnrollment->classGroup->room_number) }}" class="form-control @error('room_number') is-invalid @enderror" required @disabled(! $canEdit)>
-                    @error('room_number') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                </div>
+
+                @include('students._class_group_field', [
+                    'fieldIdSuffix' => 'edit',
+                    'academicYearSelector' => '#academic_year_id_fixed',
+                    'initialClassGroups' => [$currentEnrollment->classGroup],
+                    'selectedClassGroupId' => old('class_group_id', $currentEnrollment->class_group_id),
+                    'disabled' => ! $canEdit,
+                ])
+
                 <div class="col-6 col-md-2">
                     <label class="form-label">เลขที่</label>
                     <input type="number" name="student_number" min="1" value="{{ old('student_number', $currentEnrollment->student_number) }}" class="form-control @error('student_number') is-invalid @enderror" @disabled(! $canEdit)>
@@ -64,7 +63,7 @@
                     <label class="form-label">สถานะการลงทะเบียน</label>
                     <select name="enrollment_status" class="form-select @error('enrollment_status') is-invalid @enderror" required @disabled(! $canEdit)>
                         @foreach (\App\Models\StudentEnrollment::ALLOWED_STATUSES as $status)
-                            <option value="{{ $status }}" @selected(old('enrollment_status', $currentEnrollment->status) === $status)>{{ $status }}</option>
+                            <option value="{{ $status }}" @selected(old('enrollment_status', $currentEnrollment->status) === $status)>{{ \App\Models\StudentEnrollment::statusLabel($status) }}</option>
                         @endforeach
                     </select>
                     @error('enrollment_status') <div class="invalid-feedback">{{ $message }}</div> @enderror

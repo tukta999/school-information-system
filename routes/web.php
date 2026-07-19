@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AwardPersonnelSearchController;
+use App\Http\Controllers\ClassGroupController;
 use App\Http\Controllers\SchoolAwardController;
 use App\Http\Controllers\StudentAwardController;
 use App\Http\Controllers\StudentController;
@@ -37,6 +38,11 @@ Route::middleware('auth')->prefix('students')->name('students.')->group(function
     Route::prefix('import-history')->name('import-history.')->middleware('can:students.import')->group(function () {
         Route::get('/', [StudentImportHistoryController::class, 'index'])->name('index');
         Route::get('/{importBatch}', [StudentImportHistoryController::class, 'show'])->name('show');
+    });
+
+    Route::prefix('class-groups')->name('class-groups.')->middleware('can:students.manage')->group(function () {
+        Route::get('/', [ClassGroupController::class, 'index'])->name('index');
+        Route::post('/', [ClassGroupController::class, 'store'])->name('store');
     });
 
     Route::get('/{student}', [StudentController::class, 'show'])->middleware('can:students.view')->name('show');

@@ -13,6 +13,12 @@ class AcademicYear extends Model
 {
     use HasFactory;
 
+    /**
+     * ปี พ.ศ. แรกที่ AcademicCalendarSeeder เริ่มสร้างจริง (ดู AcademicCalendarSeeder::run())
+     * ใช้กรองปีที่ไม่ถูกต้อง (เช่น ข้อมูลทดสอบที่หลุดเข้ามา) ออกจาก dropdown ที่ผู้ใช้เห็น
+     */
+    public const MIN_VALID_YEAR_BE = 2566;
+
     protected function casts(): array
     {
         return [
@@ -67,6 +73,13 @@ class AcademicYear extends Model
     public function scopeClosed($query)
     {
         return $query->where('status', 'closed');
+    }
+
+    public function scopeValidYear($query)
+    {
+        return $query
+            ->where('year_be', '>=', self::MIN_VALID_YEAR_BE)
+            ->where('year_be', '<=', (int) now()->year + 543);
     }
 
     public function isClosed(): bool

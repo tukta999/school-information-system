@@ -41,8 +41,7 @@ class StudentEnrollmentControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->post(route('students.enrollments.store', $student), [
             'academic_year_id' => $newYear->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 10,
             'status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -67,8 +66,7 @@ class StudentEnrollmentControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->post(route('students.enrollments.store', $enrollment->student), [
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 11,
             'status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -85,8 +83,7 @@ class StudentEnrollmentControllerTest extends TestCase
 
         $response = $this->actingAs($staff)->post(route('students.enrollments.store', $student), [
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 1,
             'status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -103,8 +100,7 @@ class StudentEnrollmentControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->post(route('students.enrollments.store', $student), [
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 1,
             'status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
@@ -125,8 +121,7 @@ class StudentEnrollmentControllerTest extends TestCase
 
         $response = $this->actingAs($admin)->post(route('students.enrollments.store', $student), [
             'academic_year_id' => $year->id,
-            'grade_level' => $classGroup->grade_level,
-            'room_number' => $classGroup->room_number,
+            'class_group_id' => $classGroup->id,
             'student_number' => 1,
             'status' => StudentEnrollment::STATUS_ENROLLED,
         ]);

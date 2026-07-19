@@ -24,7 +24,7 @@ class StudentImportController extends Controller
         $this->authorize('students.import');
 
         return view('students.import.create', [
-            'academicYears' => AcademicYear::orderByDesc('year_be')->get(),
+            'academicYears' => AcademicYear::validYear()->orderByDesc('year_be')->get(),
         ]);
     }
 

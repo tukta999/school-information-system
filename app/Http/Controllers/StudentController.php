@@ -22,7 +22,7 @@ class StudentController extends Controller
     {
         $this->authorize('students.view');
 
-        $academicYears = AcademicYear::orderByDesc('year_be')->get();
+        $academicYears = AcademicYear::validYear()->orderByDesc('year_be')->get();
         $selectedYearId = (int) $request->input('academic_year_id', optional($academicYears->first())->id);
 
         $query = StudentEnrollment::query()
@@ -135,8 +135,12 @@ class StudentController extends Controller
     {
         $this->authorize('students.manage');
 
+        $academicYears = AcademicYear::validYear()->orderByDesc('year_be')->get();
+        $selectedYearId = old('academic_year_id', $academicYears->first()?->id);
+
         return view('students.create', [
-            'academicYears' => AcademicYear::orderByDesc('year_be')->get(),
+            'academicYears' => $academicYears,
+            'initialClassGroups' => $selectedYearId ? ClassGroup::forYear($selectedYearId)->orderBy('grade_level')->orderBy('room_number')->get() : collect(),
         ]);
     }
 
@@ -154,9 +158,8 @@ class StudentController extends Controller
                 'status' => $request->input('status'),
             ]);
 
-            $classGroup = ClassGroup::forYear($year->id)
-                ->where('grade_level', $request->input('grade_level'))
-                ->where('room_number', $request->input('room_number'))
+            $classGroup = ClassGroup::where('id', $request->input('class_group_id'))
+                ->where('academic_year_id', $year->id)
                 ->firstOrFail();
 
             StudentEnrollment::create([
@@ -186,7 +189,7 @@ class StudentController extends Controller
             ->get();
 
         $enrolledYearIds = $enrollments->pluck('academic_year_id')->all();
-        $availableYears = AcademicYear::whereNotIn('id', $enrolledYearIds)->orderByDesc('year_be')->get();
+        $availableYears = AcademicYear::validYear()->whereNotIn('id', $enrolledYearIds)->orderByDesc('year_be')->get();
 
         return view('students.show', [
             'student' => $student,
@@ -240,9 +243,8 @@ class StudentController extends Controller
                 'status' => $request->input('status'),
             ]);
 
-            $classGroup = ClassGroup::forYear($year->id)
-                ->where('grade_level', $request->input('grade_level'))
-                ->where('room_number', $request->input('room_number'))
+            $classGroup = ClassGroup::where('id', $request->input('class_group_id'))
+                ->where('academic_year_id', $year->id)
                 ->firstOrFail();
 
             $enrollment = StudentEnrollment::where('student_id', $student->id)

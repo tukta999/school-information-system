@@ -57,7 +57,7 @@
                 <select name="status" class="form-select">
                     <option value="">ทั้งหมด</option>
                     @foreach (\App\Models\StudentEnrollment::ALLOWED_STATUSES as $status)
-                        <option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ $status }}</option>
+                        <option value="{{ $status }}" @selected(($filters['status'] ?? '') === $status)>{{ \App\Models\StudentEnrollment::statusLabel($status) }}</option>
                     @endforeach
                 </select>
             </div>
@@ -90,7 +90,7 @@
                             <td>{{ $enrollment->prefix_snapshot }}{{ $enrollment->first_name_snapshot }} {{ $enrollment->last_name_snapshot }}</td>
                             <td>{{ $enrollment->classGroup->displayName() }}</td>
                             <td>{{ $enrollment->student_number }}</td>
-                            <td><span class="badge text-bg-light border">{{ $enrollment->status }}</span></td>
+                            <td><span class="badge text-bg-light border">{{ \App\Models\StudentEnrollment::statusLabel($enrollment->status) }}</span></td>
                             <td class="text-end">
                                 <a href="{{ route('students.show', $enrollment->student) }}" class="btn btn-sm btn-outline-primary">
                                     <i class="bi bi-eye"></i> ดูข้อมูล

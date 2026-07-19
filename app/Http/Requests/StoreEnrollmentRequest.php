@@ -20,8 +20,7 @@ class StoreEnrollmentRequest extends FormRequest
     {
         return [
             'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
-            'grade_level' => ['required', 'integer', 'min:'.ClassGroup::MIN_GRADE_LEVEL, 'max:'.ClassGroup::MAX_GRADE_LEVEL],
-            'room_number' => ['required', 'integer', 'min:'.ClassGroup::MIN_ROOM_NUMBER, 'max:'.ClassGroup::MAX_ROOM_NUMBER],
+            'class_group_id' => ['required', 'integer', 'exists:class_groups,id'],
             'student_number' => ['nullable', 'integer', 'min:1'],
             'status' => ['required', Rule::in(StudentEnrollment::ALLOWED_STATUSES)],
         ];
@@ -33,8 +32,7 @@ class StoreEnrollmentRequest extends FormRequest
             /** @var Student $student */
             $student = $this->route('student');
             $academicYearId = $this->input('academic_year_id');
-            $gradeLevel = $this->input('grade_level');
-            $roomNumber = $this->input('room_number');
+            $classGroupId = $this->input('class_group_id');
 
             if ($academicYearId) {
                 $alreadyEnrolled = StudentEnrollment::where('student_id', $student->id)
@@ -46,17 +44,16 @@ class StoreEnrollmentRequest extends FormRequest
                 }
             }
 
-            if (! $gradeLevel || ! $roomNumber || ! $academicYearId) {
+            if (! $classGroupId || ! $academicYearId) {
                 return;
             }
 
-            $classGroup = ClassGroup::forYear($academicYearId)
-                ->where('grade_level', $gradeLevel)
-                ->where('room_number', $roomNumber)
+            $classGroup = ClassGroup::where('id', $classGroupId)
+                ->where('academic_year_id', $academicYearId)
                 ->first();
 
             if (! $classGroup) {
-                $validator->errors()->add('room_number', 'ไม่พบห้องเรียนนี้ในปีการศึกษาที่เลือก');
+                $validator->errors()->add('class_group_id', 'ไม่พบห้องเรียนนี้ในปีการศึกษาที่เลือก');
             }
         });
     }

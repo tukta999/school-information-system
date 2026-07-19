@@ -22,7 +22,7 @@ class StudentImportHistoryController extends Controller
 
         return view('students.import-history.index', [
             'batches' => $batches,
-            'academicYears' => AcademicYear::orderByDesc('year_be')->get(),
+            'academicYears' => AcademicYear::validYear()->orderByDesc('year_be')->get(),
             'filters' => $request->only(['academic_year_id']),
         ]);
     }

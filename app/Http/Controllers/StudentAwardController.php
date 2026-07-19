@@ -27,7 +27,7 @@ class StudentAwardController extends Controller
     {
         $this->authorize('awards.students.view');
 
-        $academicYears = AcademicYear::orderByDesc('year_be')->get();
+        $academicYears = AcademicYear::validYear()->orderByDesc('year_be')->get();
         $currentYear = $this->academicCalendarService->getCurrentYear();
         $selectedYearId = (int) $request->input('academic_year_id', optional($currentYear)->id ?? optional($academicYears->first())->id);
 
@@ -90,7 +90,7 @@ class StudentAwardController extends Controller
         $this->authorize('awards.students.manage-own');
 
         return view('awards.students.create', [
-            'academicYears' => AcademicYear::orderByDesc('year_be')->get(),
+            'academicYears' => AcademicYear::validYear()->orderByDesc('year_be')->get(),
             'currentYear' => $this->academicCalendarService->getCurrentYear(),
         ]);
     }
@@ -133,7 +133,7 @@ class StudentAwardController extends Controller
 
         return view('awards.students.edit', [
             'award' => $award,
-            'academicYears' => AcademicYear::orderByDesc('year_be')->get(),
+            'academicYears' => AcademicYear::validYear()->orderByDesc('year_be')->get(),
         ]);
     }
 

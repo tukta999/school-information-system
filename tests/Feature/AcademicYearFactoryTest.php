@@ -60,4 +60,15 @@ class AcademicYearFactoryTest extends TestCase
 
         $this->assertCount(15, $allYearCe->unique());
     }
+
+    public function test_valid_year_scope_excludes_years_before_2566(): void
+    {
+        $validYear = AcademicYear::create(['year_be' => 2566, 'status' => 'setup']);
+        $invalidYear = AcademicYear::factory()->create();
+
+        $results = AcademicYear::validYear()->get();
+
+        $this->assertTrue($results->contains('id', $validYear->id));
+        $this->assertFalse($results->contains('id', $invalidYear->id));
+    }
 }

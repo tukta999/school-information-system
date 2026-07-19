@@ -30,9 +30,21 @@ class Student extends Model
         self::STATUS_INACTIVE,
     ];
 
+    public const STATUS_LABELS = [
+        self::STATUS_ACTIVE => 'กำลังใช้งาน',
+        self::STATUS_INACTIVE => 'ไม่ใช้งาน',
+        self::STATUS_GRADUATED => 'จบการศึกษา',
+        self::STATUS_TRANSFERRED => 'ย้ายออก',
+    ];
+
     protected $attributes = [
         'status' => self::STATUS_ACTIVE,
     ];
+
+    public static function statusLabel(string $status): string
+    {
+        return self::STATUS_LABELS[$status] ?? $status;
+    }
 
     public function enrollments(): HasMany
     {

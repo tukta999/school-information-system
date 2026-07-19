@@ -25,9 +25,8 @@ class StudentEnrollmentController extends Controller
             'ไม่สามารถบันทึกข้อมูลนักเรียนในปีการศึกษานี้ได้ในขณะนี้'
         );
 
-        $classGroup = ClassGroup::forYear($year->id)
-            ->where('grade_level', $request->input('grade_level'))
-            ->where('room_number', $request->input('room_number'))
+        $classGroup = ClassGroup::where('id', $request->input('class_group_id'))
+            ->where('academic_year_id', $year->id)
             ->firstOrFail();
 
         StudentEnrollment::create([

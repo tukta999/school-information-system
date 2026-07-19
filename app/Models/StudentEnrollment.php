@@ -38,9 +38,21 @@ class StudentEnrollment extends Model
         self::STATUS_WITHDRAWN,
     ];
 
+    public const STATUS_LABELS = [
+        self::STATUS_ENROLLED => 'กำลังศึกษา',
+        self::STATUS_GRADUATED => 'จบการศึกษา',
+        self::STATUS_TRANSFERRED => 'ย้ายออก',
+        self::STATUS_WITHDRAWN => 'ออกกลางคัน',
+    ];
+
     protected $attributes = [
         'status' => self::STATUS_ENROLLED,
     ];
+
+    public static function statusLabel(string $status): string
+    {
+        return self::STATUS_LABELS[$status] ?? $status;
+    }
 
     protected function casts(): array
     {

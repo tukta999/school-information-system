@@ -31,7 +31,7 @@
         <label class="form-label">สถานะนักเรียน</label>
         <select name="status" class="form-select @error('status') is-invalid @enderror" required>
             @foreach (\App\Models\Student::ALLOWED_STATUSES as $status)
-                <option value="{{ $status }}" @selected(old('status', $student?->status) === $status)>{{ $status }}</option>
+                <option value="{{ $status }}" @selected(old('status', $student?->status) === $status)>{{ \App\Models\Student::statusLabel($status) }}</option>
             @endforeach
         </select>
         @error('status') <div class="invalid-feedback">{{ $message }}</div> @enderror

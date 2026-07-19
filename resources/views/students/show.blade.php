@@ -20,7 +20,7 @@
             </div>
             <div class="col-12 col-md-3">
                 <div class="text-muted small">สถานะ</div>
-                <div><span class="badge text-bg-light border">{{ $student->status }}</span></div>
+                <div><span class="badge text-bg-light border">{{ \App\Models\Student::statusLabel($student->status) }}</span></div>
             </div>
         </div>
 
@@ -32,7 +32,7 @@
                 <button type="button" class="btn btn-sm btn-outline-danger"
                     data-confirm-modal
                     data-confirm-title="ยืนยันการเปลี่ยนสถานะ"
-                    data-confirm-message="ต้องการเปลี่ยนสถานะนักเรียนคนนี้เป็น {{ $student->status === \App\Models\Student::STATUS_ACTIVE ? 'ไม่ใช้งาน' : 'ใช้งาน' }} หรือไม่"
+                    data-confirm-message="ต้องการเปลี่ยนสถานะนักเรียนคนนี้เป็น {{ $student->status === \App\Models\Student::STATUS_ACTIVE ? \App\Models\Student::statusLabel(\App\Models\Student::STATUS_INACTIVE) : \App\Models\Student::statusLabel(\App\Models\Student::STATUS_ACTIVE) }} หรือไม่"
                     data-confirm-action="{{ route('students.toggle-status', $student) }}"
                     data-confirm-method="PATCH">
                     <i class="bi bi-toggle-off"></i> เปลี่ยนสถานะ
@@ -76,7 +76,7 @@
                             <td>{{ $enrollment->prefix_snapshot }}{{ $enrollment->first_name_snapshot }} {{ $enrollment->last_name_snapshot }}</td>
                             <td>{{ $enrollment->classGroup->displayName() }}</td>
                             <td>{{ $enrollment->student_number }}</td>
-                            <td><span class="badge text-bg-light border">{{ $enrollment->status }}</span></td>
+                            <td><span class="badge text-bg-light border">{{ \App\Models\StudentEnrollment::statusLabel($enrollment->status) }}</span></td>
                         </tr>
                     @empty
                         <tr>
@@ -102,21 +102,19 @@
                             <div class="modal-body">
                                 <div class="mb-3">
                                     <label class="form-label">ปีการศึกษา</label>
-                                    <select name="academic_year_id" class="form-select" required>
+                                    <select name="academic_year_id" id="add_enrollment_academic_year_id" class="form-select" required>
+                                        <option value="">-- เลือกปีการศึกษา --</option>
                                         @foreach ($availableYears as $year)
                                             <option value="{{ $year->id }}">พ.ศ. {{ $year->year_be }}</option>
                                         @endforeach
                                     </select>
                                 </div>
                                 <div class="row g-3">
-                                    <div class="col-4">
-                                        <label class="form-label">ชั้น</label>
-                                        <input type="number" name="grade_level" min="1" max="6" class="form-control" required>
-                                    </div>
-                                    <div class="col-4">
-                                        <label class="form-label">ห้อง</label>
-                                        <input type="number" name="room_number" min="1" max="99" class="form-control" required>
-                                    </div>
+                                    @include('students._class_group_field', [
+                                        'fieldIdSuffix' => 'show',
+                                        'academicYearSelector' => '#add_enrollment_academic_year_id',
+                                        'initialClassGroups' => [],
+                                    ])
                                     <div class="col-4">
                                         <label class="form-label">เลขที่</label>
                                         <input type="number" name="student_number" min="1" class="form-control">
@@ -126,7 +124,7 @@
                                     <label class="form-label">สถานะการลงทะเบียน</label>
                                     <select name="status" class="form-select" required>
                                         @foreach (\App\Models\StudentEnrollment::ALLOWED_STATUSES as $status)
-                                            <option value="{{ $status }}" @selected($status === \App\Models\StudentEnrollment::STATUS_ENROLLED)>{{ $status }}</option>
+                                            <option value="{{ $status }}" @selected($status === \App\Models\StudentEnrollment::STATUS_ENROLLED)>{{ \App\Models\StudentEnrollment::statusLabel($status) }}</option>
                                         @endforeach
                                     </select>
                                 </div>
