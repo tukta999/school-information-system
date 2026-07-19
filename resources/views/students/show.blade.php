@@ -1,0 +1,144 @@
+@extends('layouts.app')
+
+@section('title', 'รายละเอียดนักเรียน')
+
+@section('content')
+    <div class="d-flex align-items-center justify-content-between mb-4">
+        <h1 class="h4 fw-semibold mb-0">รายละเอียดนักเรียน</h1>
+        <a href="{{ route('students.index') }}" class="btn btn-outline-secondary">ย้อนกลับ</a>
+    </div>
+
+    <div class="card p-4 mb-3">
+        <div class="row g-3">
+            <div class="col-12 col-md-3">
+                <div class="text-muted small">รหัสนักเรียน</div>
+                <div class="fw-semibold">{{ $student->student_code }}</div>
+            </div>
+            <div class="col-12 col-md-4">
+                <div class="text-muted small">ชื่อ-นามสกุล</div>
+                <div class="fw-semibold">{{ $student->prefix }}{{ $student->first_name }} {{ $student->last_name }}</div>
+            </div>
+            <div class="col-12 col-md-3">
+                <div class="text-muted small">สถานะ</div>
+                <div><span class="badge text-bg-light border">{{ $student->status }}</span></div>
+            </div>
+        </div>
+
+        @can('students.manage')
+            <div class="mt-3 d-flex gap-2">
+                <a href="{{ route('students.edit', $student) }}" class="btn btn-sm btn-outline-primary">
+                    <i class="bi bi-pencil"></i> แก้ไข
+                </a>
+                <button type="button" class="btn btn-sm btn-outline-danger"
+                    data-confirm-modal
+                    data-confirm-title="ยืนยันการเปลี่ยนสถานะ"
+                    data-confirm-message="ต้องการเปลี่ยนสถานะนักเรียนคนนี้เป็น {{ $student->status === \App\Models\Student::STATUS_ACTIVE ? 'ไม่ใช้งาน' : 'ใช้งาน' }} หรือไม่"
+                    data-confirm-action="{{ route('students.toggle-status', $student) }}"
+                    data-confirm-method="PATCH">
+                    <i class="bi bi-toggle-off"></i> เปลี่ยนสถานะ
+                </button>
+            </div>
+        @endcan
+    </div>
+
+    <div class="card p-4">
+        <div class="d-flex align-items-center justify-content-between mb-3">
+            <h2 class="h6 fw-semibold mb-0">ประวัติการลงทะเบียนตามปีการศึกษา</h2>
+            @can('students.manage')
+                @if ($availableYears->isNotEmpty())
+                    <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#addEnrollmentModal">
+                        <i class="bi bi-plus-lg"></i> เพิ่มปีการศึกษาใหม่
+                    </button>
+                @endif
+            @endcan
+        </div>
+
+        <div class="table-responsive">
+            <table class="table align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>ปีการศึกษา</th>
+                        <th>ชื่อ-นามสกุล (ในปีนั้น)</th>
+                        <th>ชั้น/ห้อง</th>
+                        <th>เลขที่</th>
+                        <th>สถานะ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @forelse ($enrollments as $enrollment)
+                        <tr>
+                            <td>
+                                พ.ศ. {{ $enrollment->academicYear->year_be }}
+                                @if ($enrollment->academicYear->isClosed())
+                                    <span class="badge text-bg-secondary">ปิดแล้ว</span>
+                                @endif
+                            </td>
+                            <td>{{ $enrollment->prefix_snapshot }}{{ $enrollment->first_name_snapshot }} {{ $enrollment->last_name_snapshot }}</td>
+                            <td>{{ $enrollment->classGroup->displayName() }}</td>
+                            <td>{{ $enrollment->student_number }}</td>
+                            <td><span class="badge text-bg-light border">{{ $enrollment->status }}</span></td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">ยังไม่มีข้อมูลการลงทะเบียน</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @can('students.manage')
+        @if ($availableYears->isNotEmpty())
+            <div class="modal fade" id="addEnrollmentModal" tabindex="-1" aria-hidden="true">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <form method="POST" action="{{ route('students.enrollments.store', $student) }}">
+                            @csrf
+                            <div class="modal-header">
+                                <h5 class="modal-title">เพิ่มปีการศึกษาใหม่</h5>
+                                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
+                            </div>
+                            <div class="modal-body">
+                                <div class="mb-3">
+                                    <label class="form-label">ปีการศึกษา</label>
+                                    <select name="academic_year_id" class="form-select" required>
+                                        @foreach ($availableYears as $year)
+                                            <option value="{{ $year->id }}">พ.ศ. {{ $year->year_be }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="row g-3">
+                                    <div class="col-4">
+                                        <label class="form-label">ชั้น</label>
+                                        <input type="number" name="grade_level" min="1" max="6" class="form-control" required>
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label">ห้อง</label>
+                                        <input type="number" name="room_number" min="1" max="99" class="form-control" required>
+                                    </div>
+                                    <div class="col-4">
+                                        <label class="form-label">เลขที่</label>
+                                        <input type="number" name="student_number" min="1" class="form-control">
+                                    </div>
+                                </div>
+                                <div class="mt-3">
+                                    <label class="form-label">สถานะการลงทะเบียน</label>
+                                    <select name="status" class="form-select" required>
+                                        @foreach (\App\Models\StudentEnrollment::ALLOWED_STATUSES as $status)
+                                            <option value="{{ $status }}" @selected($status === \App\Models\StudentEnrollment::STATUS_ENROLLED)>{{ $status }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="modal-footer">
+                                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">ยกเลิก</button>
+                                <button type="submit" class="btn btn-primary">บันทึก</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        @endif
+    @endcan
+@endsection

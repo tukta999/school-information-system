@@ -24,4 +24,27 @@ document.addEventListener('DOMContentLoaded', () => {
             document.querySelector('.app-sidebar')?.classList.toggle('show');
         });
     });
+
+    document.querySelectorAll('[data-flash-toast]').forEach((toastEl) => {
+        bootstrap.Toast.getOrCreateInstance(toastEl).show();
+    });
+
+    const confirmModalEl = document.getElementById('confirmModal');
+    if (confirmModalEl) {
+        const confirmModal = bootstrap.Modal.getOrCreateInstance(confirmModalEl);
+        const confirmForm = document.getElementById('confirmModalForm');
+        const confirmTitle = document.getElementById('confirmModalTitle');
+        const confirmMessage = document.getElementById('confirmModalMessage');
+        const confirmMethod = document.getElementById('confirmModalMethod');
+
+        document.querySelectorAll('[data-confirm-modal]').forEach((trigger) => {
+            trigger.addEventListener('click', () => {
+                confirmForm.action = trigger.getAttribute('data-confirm-action') || '';
+                confirmTitle.textContent = trigger.getAttribute('data-confirm-title') || 'ยืนยันการทำรายการ';
+                confirmMessage.textContent = trigger.getAttribute('data-confirm-message') || 'ต้องการดำเนินการนี้หรือไม่';
+                confirmMethod.value = trigger.getAttribute('data-confirm-method') || 'POST';
+                confirmModal.show();
+            });
+        });
+    }
 });

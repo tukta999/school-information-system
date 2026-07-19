@@ -20,10 +20,16 @@
                 <span class="fw-semibold text-white">ระบบสารสนเทศโรงเรียน</span>
             </div>
             <nav class="nav flex-column gap-1">
-                <a href="{{ route('dashboard') }}" class="nav-link active d-flex align-items-center gap-2 px-3 py-2">
+                <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
                     <i class="bi bi-grid-1x2-fill"></i>
                     <span>แดชบอร์ด</span>
                 </a>
+                @can('students.view')
+                    <a href="{{ route('students.index') }}" class="nav-link {{ request()->routeIs('students.*') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
+                        <i class="bi bi-mortarboard"></i>
+                        <span>นักเรียน</span>
+                    </a>
+                @endcan
             </nav>
         </aside>
 
@@ -53,5 +59,8 @@
             </main>
         </div>
     </div>
+
+    @include('partials.flash-toast')
+    @include('partials.confirm-modal')
 </body>
 </html>
