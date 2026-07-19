@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['parent_id', 'code', 'name_th', 'unit_type', 'is_active', 'sort_order'])]
@@ -34,6 +35,20 @@ class OrganizationalUnit extends Model
     public function personnelAssignments(): HasMany
     {
         return $this->hasMany(PersonnelUnitAssignment::class);
+    }
+
+    public function projects(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_organizational_units')
+            ->withPivot('responsibility_role')
+            ->withTimestamps();
+    }
+
+    public function activities(): BelongsToMany
+    {
+        return $this->belongsToMany(Activity::class, 'activity_organizational_units')
+            ->withPivot('responsibility_role')
+            ->withTimestamps();
     }
 
     public function scopeActive($query)

@@ -31,11 +31,17 @@ class RolePermissionSeeder extends Seeder
             'reports.export',
             'approvals.view',
             'approvals.approve',
+            'academic-years.attachments.override',
         ];
 
         foreach ($permissions as $permission) {
             Permission::firstOrCreate(['name' => $permission]);
         }
+
+        // Permission พิเศษ: historical-entry-windows.manage
+        // เจตนาไม่ sync ให้ Role ใดเลย (ไม่อยู่ใน $permissions array ด้านบน)
+        // super_admin ได้สิทธิ์นี้ผ่าน Gate::before ใน AppServiceProvider เท่านั้น
+        Permission::firstOrCreate(['name' => 'historical-entry-windows.manage']);
 
         // สร้าง Roles และกำหนดสิทธิ์
 

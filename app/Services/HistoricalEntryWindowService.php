@@ -1,0 +1,245 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\HistoricalEntryWindowCancelled;
+use App\Events\HistoricalEntryWindowOpened;
+use App\Models\AcademicTerm;
+use App\Models\AcademicYear;
+use App\Models\HistoricalEntryWindow;
+use App\Models\HistoricalEntryWindowModule;
+use App\Models\HistoricalEntryWindowPersonnel;
+use App\Models\HistoricalEntryWindowUnit;
+use App\Models\User;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+use InvalidArgumentException;
+
+class HistoricalEntryWindowService
+{
+    public function openWindow(array $data, array $modules, array $unitIds = [], array $personnelIds = []): HistoricalEntryWindow
+    {
+        $this->authorizeManage();
+
+        if (empty($modules)) {
+            throw new InvalidArgumentException('At least one module must be selected for the window.');
+        }
+
+        foreach ($modules as $module) {
+            if (! in_array($module, HistoricalEntryWindow::ALLOWED_MODULES, true)) {
+                throw new InvalidArgumentException("Module '{$module}' is not in the allowlist.");
+            }
+        }
+
+        $scopeType = $data['scope_type'] ?? null;
+
+        if (! in_array($scopeType, HistoricalEntryWindow::ALLOWED_SCOPE_TYPES, true)) {
+            throw new InvalidArgumentException('Invalid scope_type for historical entry window.');
+        }
+
+        if ($scopeType === HistoricalEntryWindow::SCOPE_UNITS && empty($unitIds)) {
+            throw new InvalidArgumentException('At least one organizational unit must be selected for unit-scoped windows.');
+        }
+
+        if ($scopeType === HistoricalEntryWindow::SCOPE_PERSONNEL && empty($personnelIds)) {
+            throw new InvalidArgumentException('At least one personnel must be selected for personnel-scoped windows.');
+        }
+
+        $year = AcademicYear::find($data['academic_year_id'] ?? null);
+
+        if (! $year || ! $year->isClosed()) {
+            throw new InvalidArgumentException('Historical entry windows can only be created for a closed academic year.');
+        }
+
+        if (! empty($data['academic_term_id'])) {
+            $term = AcademicTerm::find($data['academic_term_id']);
+            if (! $term || $term->academic_year_id !== $year->id) {
+                throw new InvalidArgumentException('The selected term must belong to the same academic year.');
+            }
+        }
+
+        if (empty($data['reason'])) {
+            throw new InvalidArgumentException('Reason is required to open a historical entry window.');
+        }
+
+        if (empty($data['opens_at']) || empty($data['entry_closes_at']) || empty($data['review_closes_at'])) {
+            throw new InvalidArgumentException('opens_at, entry_closes_at, and review_closes_at are required.');
+        }
+
+        $opensAt = \Illuminate\Support\Carbon::parse($data['opens_at']);
+        $entryClosesAt = \Illuminate\Support\Carbon::parse($data['entry_closes_at']);
+        $reviewClosesAt = \Illuminate\Support\Carbon::parse($data['review_closes_at']);
+
+        if (! $opensAt->lt($entryClosesAt)) {
+            throw new InvalidArgumentException('opens_at must be before entry_closes_at.');
+        }
+
+        if ($entryClosesAt->gt($reviewClosesAt)) {
+            throw new InvalidArgumentException('entry_closes_at must not be after review_closes_at.');
+        }
+
+        $window = DB::transaction(function () use ($data, $modules, $unitIds, $personnelIds) {
+            $window = HistoricalEntryWindow::create([
+                ...$data,
+                'created_by' => Auth::id(),
+            ]);
+
+            foreach ($modules as $module) {
+                HistoricalEntryWindowModule::create([
+                    'historical_entry_window_id' => $window->id,
+                    'module' => $module,
+                ]);
+            }
+
+            foreach ($unitIds as $unitId) {
+                HistoricalEntryWindowUnit::create([
+                    'historical_entry_window_id' => $window->id,
+                    'organizational_unit_id' => $unitId,
+                ]);
+            }
+
+            foreach ($personnelIds as $personnelId) {
+                HistoricalEntryWindowPersonnel::create([
+                    'historical_entry_window_id' => $window->id,
+                    'personnel_id' => $personnelId,
+                ]);
+            }
+
+            return $window;
+        });
+
+        HistoricalEntryWindowOpened::dispatch(
+            $window->id,
+            $window->academic_year_id,
+            Auth::id(),
+            $window->scope_type,
+            $window->reason,
+        );
+
+        return $window;
+    }
+
+    public function cancelWindow(HistoricalEntryWindow $window, string $reason): bool
+    {
+        $this->authorizeManage();
+
+        if (empty($reason)) {
+            throw new InvalidArgumentException('Cancellation reason is required.');
+        }
+
+        if ($window->isCancelled()) {
+            throw new InvalidArgumentException('This historical entry window is already cancelled.');
+        }
+
+        DB::transaction(function () use ($window, $reason) {
+            $window->update([
+                'cancelled_at' => now(),
+                'cancelled_by' => Auth::id(),
+                'cancellation_reason' => $reason,
+            ]);
+        });
+
+        HistoricalEntryWindowCancelled::dispatch(
+            $window->id,
+            $window->academic_year_id,
+            Auth::id(),
+            $reason,
+        );
+
+        return true;
+    }
+
+    public function canEnter(User $user, AcademicYear $year, ?AcademicTerm $term, string $module): bool
+    {
+        $window = $this->findActiveWindow($user, $year, $term, $module, forReview: false);
+
+        return $window !== null;
+    }
+
+    public function canReview(User $user, AcademicYear $year, ?AcademicTerm $term, string $module): bool
+    {
+        $window = $this->findActiveWindow($user, $year, $term, $module, forReview: true);
+
+        return $window !== null;
+    }
+
+    private function findActiveWindow(User $user, AcademicYear $year, ?AcademicTerm $term, string $module, bool $forReview): ?HistoricalEntryWindow
+    {
+        if (! in_array($module, HistoricalEntryWindow::ALLOWED_MODULES, true)) {
+            return null;
+        }
+
+        $now = now();
+
+        $query = HistoricalEntryWindow::query()
+            ->notCancelled()
+            ->forYear($year->id)
+            ->where('opens_at', '<=', $now)
+            ->whereHas('modules', function ($q) use ($module) {
+                $q->where('module', $module);
+            });
+
+        $query->where(function ($q) use ($term) {
+            $q->whereNull('academic_term_id');
+            if ($term) {
+                $q->orWhere('academic_term_id', $term->id);
+            }
+        });
+
+        if ($forReview) {
+            $query->where('review_closes_at', '>=', $now);
+        } else {
+            $query->where('entry_closes_at', '>=', $now);
+        }
+
+        $windows = $query->get();
+
+        foreach ($windows as $window) {
+            if ($this->userMatchesScope($user, $window)) {
+                return $window;
+            }
+        }
+
+        return null;
+    }
+
+    private function userMatchesScope(User $user, HistoricalEntryWindow $window): bool
+    {
+        $personnel = $user->personnel;
+
+        if (! $personnel) {
+            return false;
+        }
+
+        return match ($window->scope_type) {
+            HistoricalEntryWindow::SCOPE_ALL => true,
+            HistoricalEntryWindow::SCOPE_PERSONNEL => $window->personnel()
+                ->where('personnel_id', $personnel->id)
+                ->exists(),
+            HistoricalEntryWindow::SCOPE_UNITS => $this->personnelInScopedUnits($personnel, $window),
+            default => false,
+        };
+    }
+
+    private function personnelInScopedUnits($personnel, HistoricalEntryWindow $window): bool
+    {
+        $unitIds = $window->units()->pluck('organizational_unit_id');
+
+        if ($unitIds->isEmpty()) {
+            return false;
+        }
+
+        return $personnel->unitAssignments()
+            ->current()
+            ->whereIn('organizational_unit_id', $unitIds)
+            ->exists();
+    }
+
+    private function authorizeManage(): void
+    {
+        if (! Gate::allows('historical-entry-windows.manage')) {
+            throw new InvalidArgumentException('You do not have permission to manage historical entry windows.');
+        }
+    }
+}

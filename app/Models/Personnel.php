@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Crypt;
@@ -96,6 +97,13 @@ class Personnel extends Model
     public function professionalLicenses(): HasMany
     {
         return $this->hasMany(ProfessionalLicense::class);
+    }
+
+    public function officialOrders(): BelongsToMany
+    {
+        return $this->belongsToMany(OfficialOrder::class, 'official_order_personnel')
+            ->withPivot('duty_role', 'notes')
+            ->withTimestamps();
     }
 
     public function scopeActive($query)

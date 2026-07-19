@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable(['academic_year_id', 'term_number', 'start_date', 'end_date', 'status'])]
 class AcademicTerm extends Model
@@ -26,6 +27,16 @@ class AcademicTerm extends Model
     public function academicYear(): BelongsTo
     {
         return $this->belongsTo(AcademicYear::class);
+    }
+
+    public function activities(): HasMany
+    {
+        return $this->hasMany(Activity::class);
+    }
+
+    public function officialOrders(): HasMany
+    {
+        return $this->hasMany(OfficialOrder::class);
     }
 
     public function closedBy(): BelongsTo

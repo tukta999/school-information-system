@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 #[Fillable([
     'personnel_id',
+    'official_order_id',
     'academic_rank_id',
     'effective_date',
     'notes',
@@ -27,6 +28,11 @@ class PersonnelRankHistory extends Model
     public function personnel(): BelongsTo
     {
         return $this->belongsTo(Personnel::class);
+    }
+
+    public function officialOrder(): BelongsTo
+    {
+        return $this->belongsTo(OfficialOrder::class);
     }
 
     public function academicRank(): BelongsTo
