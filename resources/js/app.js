@@ -1,6 +1,7 @@
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import './awards.js';
 import './class-group-picker.js';
+import './student-award-attachments.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-toggle-password]').forEach((toggle) => {

@@ -322,11 +322,297 @@ class StudentAwardControllerTest extends TestCase
         ], [$enrollment->id]);
 
         $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
-            'category' => 'document',
+            'category' => 'certificate',
             'file' => UploadedFile::fake()->create('malware.exe', 100, 'application/octet-stream'),
         ]);
 
         $response->assertStatus(500);
         $this->assertEquals(0, $award->attachments()->count());
+    }
+
+    public function test_document_category_is_rejected_for_student_awards(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'document',
+            'file' => UploadedFile::fake()->create('report.pdf', 1024, 'application/pdf'),
+        ]);
+
+        $response->assertSessionHasErrors('category');
+        $this->assertEquals(0, $award->attachments()->count());
+    }
+
+    public function test_staff_can_upload_certificate_attachment(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'certificate',
+            'file' => UploadedFile::fake()->create('cert.pdf', 5120, 'application/pdf'),
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('attachments', [
+            'attachable_type' => \App\Models\Award::class,
+            'attachable_id' => $award->id,
+            'category' => 'certificate',
+        ]);
+    }
+
+    public function test_certificate_image_upload_accepted(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'certificate',
+            'file' => UploadedFile::fake()->image('cert_scan.jpg', 800, 600)->size(2048),
+        ])->assertRedirect();
+
+        $this->assertEquals(1, $award->attachments()->where('category', 'certificate')->count());
+    }
+
+    public function test_uploading_eleventh_certificate_is_rejected(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+                'category' => 'certificate',
+                'file' => UploadedFile::fake()->create("cert{$i}.pdf", 1024, 'application/pdf'),
+            ])->assertRedirect();
+        }
+
+        $this->assertEquals(10, $award->attachments()->where('category', 'certificate')->count());
+
+        $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'certificate',
+            'file' => UploadedFile::fake()->create('cert11.pdf', 1024, 'application/pdf'),
+        ]);
+
+        $response->assertStatus(500);
+        $this->assertEquals(10, $award->attachments()->where('category', 'certificate')->count());
+    }
+
+    public function test_certificate_size_limit_is_10mb(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'certificate',
+            'file' => UploadedFile::fake()->create('big.pdf', 11264, 'application/pdf'), // 11MB
+        ]);
+
+        $response->assertStatus(500);
+        $this->assertEquals(0, $award->attachments()->count());
+    }
+
+    public function test_video_size_limit_is_50mb_for_student_awards(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        // 51MB — rejected by StoreStudentAwardAttachmentRequest before FileUploadService
+        $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'video',
+            'file' => UploadedFile::fake()->create('big.mp4', 52224, 'video/mp4'),
+        ]);
+
+        $response->assertSessionHasErrors('file');
+        $this->assertEquals(0, $award->attachments()->count());
+    }
+
+    public function test_video_under_50mb_is_accepted(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'video',
+            'file' => UploadedFile::fake()->create('clip.mp4', 40960, 'video/mp4'), // 40MB
+        ])->assertRedirect();
+
+        $this->assertEquals(1, $award->attachments()->where('category', 'video')->count());
+    }
+
+    public function test_mismatched_mime_rejected_for_certificate(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'certificate',
+            'file' => UploadedFile::fake()->create('fake.pdf', 1024, 'application/x-php'),
+        ]);
+
+        $response->assertStatus(500);
+        $this->assertEquals(0, $award->attachments()->count());
+    }
+
+    public function test_owner_can_delete_attachment(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'image',
+            'file' => UploadedFile::fake()->image('photo.jpg'),
+        ])->assertRedirect();
+
+        $attachment = $award->attachments()->first();
+
+        $this->actingAs($staff)
+            ->delete(route('awards.students.attachments.destroy', [$award, $attachment]))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('attachments', ['id' => $attachment->id]);
+    }
+
+    public function test_other_user_cannot_delete_owners_attachment(): void
+    {
+        $owner = $this->staffUser();
+        $other = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = app(AwardService::class)->createStudentAward($owner, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัล',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        app(\App\Services\FileUploadService::class)->uploadFile(
+            UploadedFile::fake()->image('photo.jpg'),
+            'image',
+            $award,
+        );
+        $attachment = $award->attachments()->first();
+
+        $this->actingAs($other)
+            ->delete(route('awards.students.attachments.destroy', [$award, $attachment]))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('attachments', ['id' => $attachment->id]);
+    }
+
+    public function test_closed_year_blocks_attachment_upload_without_override(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create(['status' => 'closed', 'closed_at' => now()]);
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = \App\Models\Award::factory()->student()->create([
+            'academic_year_id' => $year->id,
+            'created_by' => $staff->id,
+        ]);
+
+        $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'image',
+            'file' => UploadedFile::fake()->image('photo.jpg'),
+        ]);
+
+        $response->assertStatus(500);
+        $this->assertEquals(0, $award->attachments()->count());
+    }
+
+    public function test_admin_can_upload_to_closed_year_with_reason(): void
+    {
+        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'admin']);
+        $permission = \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'academic-years.attachments.override']);
+        \Spatie\Permission\Models\Role::findByName('admin')->givePermissionTo($permission);
+
+        $admin = $this->adminUser();
+        $year = AcademicYear::factory()->create(['status' => 'closed', 'closed_at' => now()]);
+        $enrollment = $this->enrollmentInYear($year);
+
+        $award = \App\Models\Award::factory()->student()->create([
+            'academic_year_id' => $year->id,
+            'created_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'image',
+            'file' => UploadedFile::fake()->image('photo.jpg'),
+            'reason' => 'เพิ่มเอกสารตามคำสั่ง',
+        ])->assertRedirect();
+
+        $this->assertEquals(1, $award->attachments()->where('category', 'image')->count());
     }
 }

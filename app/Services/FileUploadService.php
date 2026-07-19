@@ -90,6 +90,7 @@ class FileUploadService
                 'doc', 'docx' => config('uploads.max_size_mb.word'),
                 default => 0,
             },
+            'certificate' => config('uploads.max_size_mb.certificate'),
             'video' => config('uploads.max_size_mb.video'),
             default => 0,
         };
@@ -154,6 +155,7 @@ class FileUploadService
         return match ($category) {
             'image' => 'uploads/images',
             'document' => 'uploads/documents',
+            'certificate' => 'uploads/certificates',
             'video' => 'uploads/videos',
             default => 'uploads/other',
         };

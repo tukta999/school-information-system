@@ -41,10 +41,6 @@
                 <div class="fw-semibold">{{ $award->award_level === \App\Models\Award::LEVEL_OTHER ? $award->award_level_other : $award->award_level }}</div>
             </div>
             <div class="col-12 col-md-6">
-                <div class="text-muted small">หมวด/ประเภทรางวัล</div>
-                <div class="fw-semibold">{{ $award->category ?: '-' }}</div>
-            </div>
-            <div class="col-12 col-md-6">
                 <div class="text-muted small">ชื่อการแข่งขัน/เวที</div>
                 <div class="fw-semibold">{{ $award->competition_name ?: '-' }}</div>
             </div>
@@ -121,7 +117,7 @@
         @endif
     </div>
 
-    @include('awards.partials._attachments', [
+    @include('awards.partials._student_award_attachments', [
         'award' => $award,
         'downloadRouteName' => 'awards.students.attachments.download',
         'storeRouteName' => 'awards.students.attachments.store',

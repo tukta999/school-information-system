@@ -18,6 +18,14 @@
         </form>
     </div>
 
+    @include('awards.partials._student_award_attachments', [
+        'award' => $award,
+        'downloadRouteName' => 'awards.students.attachments.download',
+        'storeRouteName' => 'awards.students.attachments.store',
+        'destroyRouteName' => 'awards.students.attachments.destroy',
+        'canManage' => true,
+    ])
+
     @include('awards.partials._student_picker_modal')
     @include('awards.partials._personnel_picker_modal')
 @endsection

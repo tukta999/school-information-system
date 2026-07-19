@@ -39,11 +39,6 @@
         <input type="text" name="title" value="{{ old('title', $award?->title) }}" class="form-control @error('title') is-invalid @enderror" required>
         @error('title') <div class="invalid-feedback">{{ $message }}</div> @enderror
     </div>
-    <div class="col-12 col-md-4">
-        <label class="form-label">หมวด/ประเภทรางวัล</label>
-        <input type="text" name="category" value="{{ old('category', $award?->category) }}" class="form-control @error('category') is-invalid @enderror">
-        @error('category') <div class="invalid-feedback">{{ $message }}</div> @enderror
-    </div>
 </div>
 
 <div class="row g-3 mb-3">

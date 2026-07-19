@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreAwardAttachmentRequest;
+use App\Http\Requests\StoreStudentAwardAttachmentRequest;
 use App\Http\Requests\StoreStudentAwardRequest;
 use App\Http\Requests\UpdateStudentAwardRequest;
 use App\Models\AcademicYear;
@@ -100,7 +101,7 @@ class StudentAwardController extends Controller
         $award = $this->awardService->createStudentAward(
             $request->user(),
             $request->only([
-                'academic_year_id', 'title', 'category', 'competition_name', 'award_level',
+                'academic_year_id', 'title', 'competition_name', 'award_level',
                 'award_level_other', 'result', 'organizer', 'award_date', 'venue',
                 'organizational_unit_id', 'project_id', 'activity_id', 'official_order_id',
                 'description', 'notes',
@@ -129,7 +130,7 @@ class StudentAwardController extends Controller
         $this->authorize('awards.students.manage-own');
         $this->authorizeOwnerOrManageAll($request, $award, 'awards.students.manage-own', 'awards.students.manage-all');
 
-        $award->load(['studentRecipients', 'personnel']);
+        $award->load(['studentRecipients', 'personnel', 'attachments.file']);
 
         return view('awards.students.edit', [
             'award' => $award,
@@ -145,7 +146,7 @@ class StudentAwardController extends Controller
             $request->user(),
             $award,
             $request->only([
-                'academic_year_id', 'title', 'category', 'competition_name', 'award_level',
+                'academic_year_id', 'title', 'competition_name', 'award_level',
                 'award_level_other', 'result', 'organizer', 'award_date', 'venue',
                 'organizational_unit_id', 'project_id', 'activity_id', 'official_order_id',
                 'description', 'notes',
@@ -204,7 +205,7 @@ class StudentAwardController extends Controller
         return response()->json($enrollments);
     }
 
-    public function storeAttachment(StoreAwardAttachmentRequest $request, Award $award)
+    public function storeAttachment(StoreStudentAwardAttachmentRequest $request, Award $award)
     {
         abort_unless($award->isStudentType(), 404);
         $this->authorizeOwnerOrManageAll($request, $award, 'awards.students.manage-own', 'awards.students.manage-all');

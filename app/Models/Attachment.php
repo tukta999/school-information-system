@@ -53,6 +53,11 @@ class Attachment extends Model
         return $query->where('category', 'video');
     }
 
+    public function scopeCertificates($query)
+    {
+        return $query->where('category', 'certificate');
+    }
+
     public function scopePublic($query)
     {
         return $query->where('is_public', true);

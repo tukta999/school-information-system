@@ -19,7 +19,6 @@ class StoreStudentAwardRequest extends FormRequest
         return [
             'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
             'title' => ['required', 'string', 'max:255'],
-            'category' => ['nullable', 'string', 'max:255'],
             'competition_name' => ['nullable', 'string', 'max:255'],
             'award_level' => ['required', Rule::in(Award::ALLOWED_AWARD_LEVELS)],
             'award_level_other' => ['nullable', 'string', 'max:255', 'required_if:award_level,'.Award::LEVEL_OTHER],
