@@ -106,6 +106,18 @@ class Personnel extends Model
             ->withTimestamps();
     }
 
+    public function teachingLoads(): HasMany
+    {
+        return $this->hasMany(TeachingLoad::class);
+    }
+
+    public function specialDuties(): BelongsToMany
+    {
+        return $this->belongsToMany(SpecialDuty::class, 'special_duty_assignments')
+            ->withPivot('duty_role')
+            ->withTimestamps();
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 'active');

@@ -32,6 +32,14 @@ class RolePermissionSeeder extends Seeder
             'approvals.view',
             'approvals.approve',
             'academic-years.attachments.override',
+            'teaching-loads.view-own',
+            'teaching-loads.manage-own',
+            'teaching-loads.view-all',
+            'teaching-loads.manage-all',
+            'teaching-loads.approve',
+            'special-duties.view-own',
+            'special-duties.view-all',
+            'special-duties.manage',
         ];
 
         foreach ($permissions as $permission) {
@@ -47,7 +55,12 @@ class RolePermissionSeeder extends Seeder
 
         // Role: staff
         $staff = Role::firstOrCreate(['name' => 'staff']);
-        $staff->syncPermissions(['dashboard.view']);
+        $staff->syncPermissions([
+            'dashboard.view',
+            'teaching-loads.view-own',
+            'teaching-loads.manage-own',
+            'special-duties.view-own',
+        ]);
 
         // Role: executive
         $executive = Role::firstOrCreate(['name' => 'executive']);
@@ -57,6 +70,9 @@ class RolePermissionSeeder extends Seeder
             'reports.export',
             'approvals.view',
             'approvals.approve',
+            'teaching-loads.view-all',
+            'teaching-loads.approve',
+            'special-duties.view-all',
         ]);
 
         // Role: admin

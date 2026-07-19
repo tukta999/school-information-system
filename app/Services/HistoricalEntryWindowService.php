@@ -150,24 +150,39 @@ class HistoricalEntryWindowService
         return true;
     }
 
+    /**
+     * ตรวจว่า $user (ผู้กรอก/แก้ไข/submit) อยู่ใน scope ของรอบ active สำหรับการกรอกข้อมูลหรือไม่
+     * ใช้กับ create/update/attach/submit เท่านั้น — scope_type (all/units/personnel) จำกัดเฉพาะ
+     * operation เหล่านี้ ไม่ใช้จำกัดผู้ review/approve/reject
+     */
     public function canEnter(User $user, AcademicYear $year, ?AcademicTerm $term, string $module): bool
     {
-        $window = $this->findActiveWindow($user, $year, $term, $module, forReview: false);
+        $windows = $this->findWindowsInTimeRange($year, $term, $module, forReview: false);
 
-        return $window !== null;
+        foreach ($windows as $window) {
+            if ($this->userMatchesScope($user, $window)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
+    /**
+     * ตรวจว่ามีรอบ active ที่ยังอยู่ในช่วง review (ก่อน review_closes_at) ตรงกับ
+     * ปี/ภาคเรียน/module หรือไม่ — ไม่ตรวจ Personnel/Unit scope ของรอบ เพราะ scope_type
+     * จำกัดเฉพาะผู้กรอกข้อมูล ไม่ใช่ผู้ review/approve/reject
+     * ผู้เรียกยังต้องตรวจ Permission (เช่น teaching-loads.approve) ของ $user เองต่างหาก
+     */
     public function canReview(User $user, AcademicYear $year, ?AcademicTerm $term, string $module): bool
     {
-        $window = $this->findActiveWindow($user, $year, $term, $module, forReview: true);
-
-        return $window !== null;
+        return $this->findWindowsInTimeRange($year, $term, $module, forReview: true)->isNotEmpty();
     }
 
-    private function findActiveWindow(User $user, AcademicYear $year, ?AcademicTerm $term, string $module, bool $forReview): ?HistoricalEntryWindow
+    private function findWindowsInTimeRange(AcademicYear $year, ?AcademicTerm $term, string $module, bool $forReview)
     {
         if (! in_array($module, HistoricalEntryWindow::ALLOWED_MODULES, true)) {
-            return null;
+            return collect();
         }
 
         $now = now();
@@ -193,15 +208,7 @@ class HistoricalEntryWindowService
             $query->where('entry_closes_at', '>=', $now);
         }
 
-        $windows = $query->get();
-
-        foreach ($windows as $window) {
-            if ($this->userMatchesScope($user, $window)) {
-                return $window;
-            }
-        }
-
-        return null;
+        return $query->get();
     }
 
     private function userMatchesScope(User $user, HistoricalEntryWindow $window): bool

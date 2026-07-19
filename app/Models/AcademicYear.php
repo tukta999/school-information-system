@@ -39,6 +39,11 @@ class AcademicYear extends Model
         return $this->hasMany(OfficialOrder::class);
     }
 
+    public function classGroups(): HasMany
+    {
+        return $this->hasMany(ClassGroup::class);
+    }
+
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');

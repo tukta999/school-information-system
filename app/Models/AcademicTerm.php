@@ -39,6 +39,16 @@ class AcademicTerm extends Model
         return $this->hasMany(OfficialOrder::class);
     }
 
+    public function teachingLoads(): HasMany
+    {
+        return $this->hasMany(TeachingLoad::class);
+    }
+
+    public function specialDuties(): HasMany
+    {
+        return $this->hasMany(SpecialDuty::class);
+    }
+
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');
