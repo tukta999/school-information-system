@@ -44,6 +44,16 @@ class AcademicYear extends Model
         return $this->hasMany(ClassGroup::class);
     }
 
+    public function studentEnrollments(): HasMany
+    {
+        return $this->hasMany(StudentEnrollment::class);
+    }
+
+    public function studentImportBatches(): HasMany
+    {
+        return $this->hasMany(StudentImportBatch::class);
+    }
+
     public function closedBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'closed_by');

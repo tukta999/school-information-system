@@ -46,6 +46,7 @@ class HistoricalEntryWindow extends Model
         'awards',
         'trainings',
         'leave_requests',
+        'students',
     ];
 
     public const STATUS_SCHEDULED = 'scheduled';

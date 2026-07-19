@@ -40,6 +40,11 @@ class ClassGroup extends Model
         return $this->hasMany(TeachingAssignment::class);
     }
 
+    public function studentEnrollments(): HasMany
+    {
+        return $this->hasMany(StudentEnrollment::class);
+    }
+
     public function displayName(): string
     {
         return "ม.{$this->grade_level}/{$this->room_number}";

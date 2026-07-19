@@ -82,7 +82,7 @@ class AcademicCalendarService
      * อยู่ใน scope หรือไม่ ผลลัพธ์นี้เป็นเพียงข้อยกเว้นเรื่องปีปิด ผู้เรียกยังต้อง
      * ตรวจ Permission และ Ownership Policy ของโมดูลนั้นเองต่างหาก
      */
-    public function canEnterHistoricalData(User $user, int $academicYearId, ?int $academicTermId, string $module): bool
+    public function canEnterHistoricalData(User $user, int $academicYearId, ?int $academicTermId, string $module, bool $bypassScope = false): bool
     {
         $year = AcademicYear::find($academicYearId);
 
@@ -97,7 +97,7 @@ class AcademicCalendarService
 
         $term = $academicTermId ? AcademicTerm::find($academicTermId) : null;
 
-        return $this->historicalEntryWindowService->canEnter($user, $year, $term, $module);
+        return $this->historicalEntryWindowService->canEnter($user, $year, $term, $module, $bypassScope);
     }
 
     /**

@@ -155,9 +155,13 @@ class HistoricalEntryWindowService
      * ใช้กับ create/update/attach/submit เท่านั้น — scope_type (all/units/personnel) จำกัดเฉพาะ
      * operation เหล่านี้ ไม่ใช้จำกัดผู้ review/approve/reject
      */
-    public function canEnter(User $user, AcademicYear $year, ?AcademicTerm $term, string $module): bool
+    public function canEnter(User $user, AcademicYear $year, ?AcademicTerm $term, string $module, bool $bypassScope = false): bool
     {
         $windows = $this->findWindowsInTimeRange($year, $term, $module, forReview: false);
+
+        if ($bypassScope) {
+            return $windows->isNotEmpty();
+        }
 
         foreach ($windows as $window) {
             if ($this->userMatchesScope($user, $window)) {

@@ -55,6 +55,10 @@ class RolePermissionTest extends TestCase
             'special-duties.view-own',
             'special-duties.view-all',
             'special-duties.manage',
+            'students.view',
+            'students.manage',
+            'students.import',
+            'students.export',
         ];
 
         foreach ($expectedPermissions as $permissionName) {
@@ -62,7 +66,7 @@ class RolePermissionTest extends TestCase
         }
 
         // รวม historical-entry-windows.manage ที่ตั้งใจไม่ sync ให้ role ใด (ผ่าน Gate::before เท่านั้น)
-        $this->assertEquals(22, Permission::count());
+        $this->assertEquals(26, Permission::count());
     }
 
     public function test_staff_has_correct_permissions(): void
@@ -73,6 +77,7 @@ class RolePermissionTest extends TestCase
         $this->assertTrue($staff->hasPermissionTo('teaching-loads.view-own'));
         $this->assertTrue($staff->hasPermissionTo('teaching-loads.manage-own'));
         $this->assertTrue($staff->hasPermissionTo('special-duties.view-own'));
+        $this->assertTrue($staff->hasPermissionTo('students.view'));
 
         $this->assertFalse($staff->hasPermissionTo('users.view'));
         $this->assertFalse($staff->hasPermissionTo('reports.view'));
@@ -80,8 +85,10 @@ class RolePermissionTest extends TestCase
         $this->assertFalse($staff->hasPermissionTo('teaching-loads.approve'));
         $this->assertFalse($staff->hasPermissionTo('special-duties.view-all'));
         $this->assertFalse($staff->hasPermissionTo('special-duties.manage'));
+        $this->assertFalse($staff->hasPermissionTo('students.manage'));
+        $this->assertFalse($staff->hasPermissionTo('students.import'));
 
-        $this->assertEquals(4, $staff->permissions->count());
+        $this->assertEquals(5, $staff->permissions->count());
     }
 
     public function test_executive_has_correct_permissions(): void
@@ -96,14 +103,18 @@ class RolePermissionTest extends TestCase
         $this->assertTrue($executive->hasPermissionTo('teaching-loads.view-all'));
         $this->assertTrue($executive->hasPermissionTo('teaching-loads.approve'));
         $this->assertTrue($executive->hasPermissionTo('special-duties.view-all'));
+        $this->assertTrue($executive->hasPermissionTo('students.view'));
+        $this->assertTrue($executive->hasPermissionTo('students.export'));
 
         $this->assertFalse($executive->hasPermissionTo('users.create'));
         $this->assertFalse($executive->hasPermissionTo('roles.manage'));
         $this->assertFalse($executive->hasPermissionTo('teaching-loads.manage-own'));
         $this->assertFalse($executive->hasPermissionTo('teaching-loads.manage-all'));
         $this->assertFalse($executive->hasPermissionTo('special-duties.manage'));
+        $this->assertFalse($executive->hasPermissionTo('students.manage'));
+        $this->assertFalse($executive->hasPermissionTo('students.import'));
 
-        $this->assertEquals(8, $executive->permissions->count());
+        $this->assertEquals(10, $executive->permissions->count());
     }
 
     public function test_admin_has_all_permissions_except_roles_manage(): void
@@ -119,10 +130,14 @@ class RolePermissionTest extends TestCase
         $this->assertTrue($admin->hasPermissionTo('teaching-loads.manage-all'));
         $this->assertTrue($admin->hasPermissionTo('teaching-loads.approve'));
         $this->assertTrue($admin->hasPermissionTo('special-duties.manage'));
+        $this->assertTrue($admin->hasPermissionTo('students.view'));
+        $this->assertTrue($admin->hasPermissionTo('students.manage'));
+        $this->assertTrue($admin->hasPermissionTo('students.import'));
+        $this->assertTrue($admin->hasPermissionTo('students.export'));
 
         $this->assertFalse($admin->hasPermissionTo('roles.manage'));
 
-        $this->assertEquals(20, $admin->permissions->count());
+        $this->assertEquals(24, $admin->permissions->count());
     }
 
     public function test_super_admin_role_exists_but_has_no_direct_permissions(): void
@@ -197,14 +212,14 @@ class RolePermissionTest extends TestCase
 
         // ตรวจสอบว่าไม่มีข้อมูลซ้ำ
         $this->assertEquals(4, Role::count());
-        $this->assertEquals(22, Permission::count());
+        $this->assertEquals(26, Permission::count());
 
         // ตรวจสอบว่าสิทธิ์ยังคงถูกต้อง
         $staff = Role::findByName('staff');
-        $this->assertEquals(4, $staff->permissions->count());
+        $this->assertEquals(5, $staff->permissions->count());
 
         $admin = Role::findByName('admin');
-        $this->assertEquals(20, $admin->permissions->count());
+        $this->assertEquals(24, $admin->permissions->count());
     }
 
     public function test_user_can_have_multiple_roles(): void

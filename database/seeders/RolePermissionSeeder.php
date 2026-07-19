@@ -40,6 +40,10 @@ class RolePermissionSeeder extends Seeder
             'special-duties.view-own',
             'special-duties.view-all',
             'special-duties.manage',
+            'students.view',
+            'students.manage',
+            'students.import',
+            'students.export',
         ];
 
         foreach ($permissions as $permission) {
@@ -60,6 +64,7 @@ class RolePermissionSeeder extends Seeder
             'teaching-loads.view-own',
             'teaching-loads.manage-own',
             'special-duties.view-own',
+            'students.view',
         ]);
 
         // Role: executive
@@ -73,6 +78,8 @@ class RolePermissionSeeder extends Seeder
             'teaching-loads.view-all',
             'teaching-loads.approve',
             'special-duties.view-all',
+            'students.view',
+            'students.export',
         ]);
 
         // Role: admin
