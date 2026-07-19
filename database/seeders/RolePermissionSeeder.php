@@ -1,0 +1,65 @@
+<?php
+
+namespace Database\Seeders;
+
+use Illuminate\Database\Seeder;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
+
+class RolePermissionSeeder extends Seeder
+{
+    /**
+     * Run the database seeds.
+     */
+    public function run(): void
+    {
+        // Reset cached roles and permissions
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
+
+        // สร้าง Permissions
+        $permissions = [
+            'dashboard.view',
+            'users.view',
+            'users.create',
+            'users.update',
+            'users.disable',
+            'roles.manage',
+            'settings.manage',
+            'audit.view',
+            'reports.view',
+            'reports.export',
+            'approvals.view',
+            'approvals.approve',
+        ];
+
+        foreach ($permissions as $permission) {
+            Permission::firstOrCreate(['name' => $permission]);
+        }
+
+        // สร้าง Roles และกำหนดสิทธิ์
+
+        // Role: staff
+        $staff = Role::firstOrCreate(['name' => 'staff']);
+        $staff->syncPermissions(['dashboard.view']);
+
+        // Role: executive
+        $executive = Role::firstOrCreate(['name' => 'executive']);
+        $executive->syncPermissions([
+            'dashboard.view',
+            'reports.view',
+            'reports.export',
+            'approvals.view',
+            'approvals.approve',
+        ]);
+
+        // Role: admin
+        $admin = Role::firstOrCreate(['name' => 'admin']);
+        $adminPermissions = collect($permissions)->reject(fn($p) => $p === 'roles.manage')->all();
+        $admin->syncPermissions($adminPermissions);
+
+        // Role: super_admin
+        // super_admin จะได้รับสิทธิ์ทั้งหมดผ่าน Gate::before ใน AppServiceProvider
+        Role::firstOrCreate(['name' => 'super_admin']);
+    }
+}

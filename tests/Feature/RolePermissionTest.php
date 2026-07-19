@@ -1,0 +1,195 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+class RolePermissionTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // รัน RolePermissionSeeder
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+    }
+
+    public function test_all_roles_are_created(): void
+    {
+        $expectedRoles = ['super_admin', 'admin', 'executive', 'staff'];
+
+        foreach ($expectedRoles as $roleName) {
+            $this->assertDatabaseHas('roles', ['name' => $roleName]);
+        }
+
+        $this->assertEquals(4, Role::count());
+    }
+
+    public function test_all_permissions_are_created(): void
+    {
+        $expectedPermissions = [
+            'dashboard.view',
+            'users.view',
+            'users.create',
+            'users.update',
+            'users.disable',
+            'roles.manage',
+            'settings.manage',
+            'audit.view',
+            'reports.view',
+            'reports.export',
+            'approvals.view',
+            'approvals.approve',
+        ];
+
+        foreach ($expectedPermissions as $permissionName) {
+            $this->assertDatabaseHas('permissions', ['name' => $permissionName]);
+        }
+
+        $this->assertEquals(12, Permission::count());
+    }
+
+    public function test_staff_has_correct_permissions(): void
+    {
+        $staff = Role::findByName('staff');
+
+        $this->assertTrue($staff->hasPermissionTo('dashboard.view'));
+        $this->assertFalse($staff->hasPermissionTo('users.view'));
+        $this->assertFalse($staff->hasPermissionTo('reports.view'));
+
+        $this->assertEquals(1, $staff->permissions->count());
+    }
+
+    public function test_executive_has_correct_permissions(): void
+    {
+        $executive = Role::findByName('executive');
+
+        $this->assertTrue($executive->hasPermissionTo('dashboard.view'));
+        $this->assertTrue($executive->hasPermissionTo('reports.view'));
+        $this->assertTrue($executive->hasPermissionTo('reports.export'));
+        $this->assertTrue($executive->hasPermissionTo('approvals.view'));
+        $this->assertTrue($executive->hasPermissionTo('approvals.approve'));
+
+        $this->assertFalse($executive->hasPermissionTo('users.create'));
+        $this->assertFalse($executive->hasPermissionTo('roles.manage'));
+
+        $this->assertEquals(5, $executive->permissions->count());
+    }
+
+    public function test_admin_has_all_permissions_except_roles_manage(): void
+    {
+        $admin = Role::findByName('admin');
+
+        $this->assertTrue($admin->hasPermissionTo('dashboard.view'));
+        $this->assertTrue($admin->hasPermissionTo('users.view'));
+        $this->assertTrue($admin->hasPermissionTo('users.create'));
+        $this->assertTrue($admin->hasPermissionTo('settings.manage'));
+        $this->assertTrue($admin->hasPermissionTo('audit.view'));
+
+        $this->assertFalse($admin->hasPermissionTo('roles.manage'));
+
+        $this->assertEquals(11, $admin->permissions->count());
+    }
+
+    public function test_super_admin_role_exists_but_has_no_direct_permissions(): void
+    {
+        $superAdmin = Role::findByName('super_admin');
+
+        // super_admin ไม่มี permission ที่กำหนดโดยตรง
+        $this->assertEquals(0, $superAdmin->permissions->count());
+    }
+
+    public function test_super_admin_can_access_all_permissions_via_gate(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('super_admin');
+
+        // ตรวจสอบผ่าน Gate
+        $this->assertTrue($user->can('dashboard.view'));
+        $this->assertTrue($user->can('users.view'));
+        $this->assertTrue($user->can('users.create'));
+        $this->assertTrue($user->can('roles.manage'));
+        $this->assertTrue($user->can('settings.manage'));
+        $this->assertTrue($user->can('audit.view'));
+        $this->assertTrue($user->can('reports.export'));
+        $this->assertTrue($user->can('approvals.approve'));
+
+        // ทดสอบ permission ที่ไม่มีอยู่จริง - super_admin ควรผ่านได้ทั้งหมด
+        $this->assertTrue($user->can('any.permission'));
+        $this->assertTrue($user->can('non.existent.permission'));
+    }
+
+    public function test_staff_user_cannot_access_admin_permissions(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('staff');
+
+        $this->assertTrue($user->can('dashboard.view'));
+        $this->assertFalse($user->can('users.view'));
+        $this->assertFalse($user->can('users.create'));
+        $this->assertFalse($user->can('roles.manage'));
+    }
+
+    public function test_executive_user_can_approve_but_cannot_manage_users(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('executive');
+
+        $this->assertTrue($user->can('approvals.approve'));
+        $this->assertTrue($user->can('reports.export'));
+
+        $this->assertFalse($user->can('users.create'));
+        $this->assertFalse($user->can('users.update'));
+        $this->assertFalse($user->can('roles.manage'));
+    }
+
+    public function test_admin_user_can_manage_users_but_not_roles(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('admin');
+
+        $this->assertTrue($user->can('users.view'));
+        $this->assertTrue($user->can('users.create'));
+        $this->assertTrue($user->can('users.update'));
+        $this->assertTrue($user->can('settings.manage'));
+
+        $this->assertFalse($user->can('roles.manage'));
+    }
+
+    public function test_seeder_can_run_multiple_times_without_duplicates(): void
+    {
+        // รัน seeder อีกครั้ง
+        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+
+        // ตรวจสอบว่าไม่มีข้อมูลซ้ำ
+        $this->assertEquals(4, Role::count());
+        $this->assertEquals(12, Permission::count());
+
+        // ตรวจสอบว่าสิทธิ์ยังคงถูกต้อง
+        $staff = Role::findByName('staff');
+        $this->assertEquals(1, $staff->permissions->count());
+
+        $admin = Role::findByName('admin');
+        $this->assertEquals(11, $admin->permissions->count());
+    }
+
+    public function test_user_can_have_multiple_roles(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole(['staff', 'executive']);
+
+        $this->assertTrue($user->hasRole('staff'));
+        $this->assertTrue($user->hasRole('executive'));
+
+        // ควรมีสิทธิ์รวมจากทั้งสอง role
+        $this->assertTrue($user->can('dashboard.view'));
+        $this->assertTrue($user->can('reports.view'));
+        $this->assertTrue($user->can('approvals.approve'));
+    }
+}
