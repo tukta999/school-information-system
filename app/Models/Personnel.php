@@ -60,6 +60,44 @@ class Personnel extends Model
         return $this->hasMany(PersonnelUnitAssignment::class);
     }
 
+    public function positionHistories(): HasMany
+    {
+        return $this->hasMany(PersonnelPositionHistory::class);
+    }
+
+    public function currentPosition()
+    {
+        return $this->hasOne(PersonnelPositionHistory::class)
+            ->where(function ($query) {
+                $query->whereNull('end_date')
+                    ->orWhere('end_date', '>', now());
+            })
+            ->where('start_date', '<=', now())
+            ->latest('start_date');
+    }
+
+    public function rankHistories(): HasMany
+    {
+        return $this->hasMany(PersonnelRankHistory::class);
+    }
+
+    public function currentAcademicRank()
+    {
+        return $this->hasOne(PersonnelRankHistory::class)
+            ->where('effective_date', '<=', now())
+            ->latest('effective_date');
+    }
+
+    public function educationRecords(): HasMany
+    {
+        return $this->hasMany(EducationRecord::class);
+    }
+
+    public function professionalLicenses(): HasMany
+    {
+        return $this->hasMany(ProfessionalLicense::class);
+    }
+
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
