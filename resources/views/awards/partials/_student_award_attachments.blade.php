@@ -12,11 +12,14 @@
 @endphp
 
 {{-- ============ ภาพถ่าย ============ --}}
-<div class="card p-4 mb-3">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <h2 class="h6 fw-semibold mb-0">ภาพถ่าย</h2>
-        <span class="text-muted small">{{ $photos->count() }} / {{ $photoMax }}</span>
+<div class="card mb-4">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between py-3">
+        <span class="d-flex align-items-center gap-2 fw-semibold">
+            <i class="bi bi-image-fill text-primary"></i> ภาพถ่าย
+        </span>
+        <span class="badge text-bg-light border">{{ $photos->count() }} / {{ $photoMax }}</span>
     </div>
+    <div class="card-body">
 
     @if ($photos->isNotEmpty())
         <div class="row g-2 mb-3" id="savedPhotoGrid">
@@ -61,19 +64,23 @@
                 </button>
                 <span id="photoUploadStatus" class="text-muted small"></span>
             </div>
-            <div class="form-text">jpg, jpeg, png, webp · ไม่เกิน 5 MB ต่อภาพ</div>
+            <div class="form-text">jpg, jpeg, png, webp · ไม่เกิน 5 MB ต่อภาพ · ไม่บังคับ</div>
         </div>
     @elseif ($canManage)
-        <p class="text-muted small">ครบ {{ $photoMax }} ภาพแล้ว ลบภาพเดิมก่อนจึงจะเพิ่มได้</p>
+        <p class="text-muted small mb-0">ครบ {{ $photoMax }} ภาพแล้ว ลบภาพเดิมก่อนจึงจะเพิ่มได้</p>
     @endif
+    </div>
 </div>
 
 {{-- ============ เกียรติบัตร/หลักฐาน ============ --}}
-<div class="card p-4 mb-3">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <h2 class="h6 fw-semibold mb-0">เกียรติบัตร / หลักฐาน</h2>
-        <span class="text-muted small">{{ $certificates->count() }} / {{ $certMax }}</span>
+<div class="card mb-4">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between py-3">
+        <span class="d-flex align-items-center gap-2 fw-semibold">
+            <i class="bi bi-file-earmark-text-fill text-primary"></i> เกียรติบัตร / หลักฐาน
+        </span>
+        <span class="badge text-bg-light border">{{ $certificates->count() }} / {{ $certMax }}</span>
     </div>
+    <div class="card-body">
 
     @if ($certificates->isNotEmpty())
         <ul class="list-group mb-3">
@@ -124,18 +131,22 @@
                 </button>
             </div>
         </form>
-        <div class="form-text mt-1">jpg, jpeg, png, webp, pdf, doc, docx · ไม่เกิน 10 MB · เหลือได้อีก {{ $certMax - $certificates->count() }} ไฟล์</div>
+        <div class="form-text mt-1">jpg, jpeg, png, webp, pdf, doc, docx · ไม่เกิน 10 MB · ไม่บังคับ · เหลือได้อีก {{ $certMax - $certificates->count() }} ไฟล์</div>
     @elseif ($canManage)
-        <p class="text-muted small">ครบ {{ $certMax }} ไฟล์แล้ว ลบไฟล์เดิมก่อนจึงจะเพิ่มได้</p>
+        <p class="text-muted small mb-0">ครบ {{ $certMax }} ไฟล์แล้ว ลบไฟล์เดิมก่อนจึงจะเพิ่มได้</p>
     @endif
+    </div>
 </div>
 
 {{-- ============ วิดีโอ ============ --}}
-<div class="card p-4 mb-3">
-    <div class="d-flex align-items-center justify-content-between mb-3">
-        <h2 class="h6 fw-semibold mb-0">วิดีโอ</h2>
-        <span class="text-muted small">{{ $videos->count() }} / {{ $videoMax }}</span>
+<div class="card mb-4">
+    <div class="card-header bg-white d-flex align-items-center justify-content-between py-3">
+        <span class="d-flex align-items-center gap-2 fw-semibold">
+            <i class="bi bi-film text-primary"></i> วิดีโอ
+        </span>
+        <span class="badge text-bg-light border">{{ $videos->count() }} / {{ $videoMax }}</span>
     </div>
+    <div class="card-body">
 
     @if ($videos->isNotEmpty())
         @php $vid = $videos->first(); @endphp
@@ -183,8 +194,9 @@
                 </button>
             </div>
         </form>
-        <div class="form-text mt-1">MP4 เท่านั้น · ไม่เกิน 50 MB</div>
+        <div class="form-text mt-1">MP4 เท่านั้น · ไม่เกิน 50 MB · ไม่บังคับ</div>
     @elseif ($canManage)
-        <p class="text-muted small">มีวิดีโอแล้ว 1 ไฟล์ ลบก่อนจึงจะเพิ่มได้</p>
+        <p class="text-muted small mb-0">มีวิดีโอแล้ว 1 ไฟล์ ลบก่อนจึงจะเพิ่มได้</p>
     @endif
+    </div>
 </div>

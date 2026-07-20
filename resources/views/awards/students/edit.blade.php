@@ -8,15 +8,11 @@
         <a href="{{ route('awards.students.show', $award) }}" class="btn btn-outline-secondary">ย้อนกลับ</a>
     </div>
 
-    <div class="card p-4">
-        <form method="POST" action="{{ route('awards.students.update', $award) }}" id="studentAwardForm">
-            @csrf
-            @method('PUT')
-            @include('awards.students._fields')
-
-            <button type="submit" class="btn btn-primary mt-3">บันทึกการแก้ไข</button>
-        </form>
-    </div>
+    <form method="POST" action="{{ route('awards.students.update', $award) }}" id="studentAwardForm">
+        @csrf
+        @method('PUT')
+        @include('awards.students._fields')
+    </form>
 
     @include('awards.partials._student_award_attachments', [
         'award' => $award,

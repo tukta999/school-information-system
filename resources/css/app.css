@@ -10,10 +10,39 @@
     --brand-shadow: 0 4px 20px rgba(15, 23, 42, 0.08);
 }
 
+body,
+h1, h2, h3, h4, h5, h6,
+.form-label,
+.form-control,
+.form-select,
+.btn,
+table,
+.modal,
+.app-sidebar,
+.app-topbar {
+    font-family: 'Sarabun', system-ui, sans-serif;
+}
+
 body {
-    font-family: 'Prompt', ui-sans-serif, system-ui, sans-serif;
+    font-size: 16px;
+    line-height: 1.6;
     background-color: var(--brand-bg);
     color: #1e293b;
+}
+
+h1, h2, h3, h4, h5, h6 {
+    line-height: 1.6;
+}
+
+h1 { font-size: 32px; }
+h2 { font-size: 28px; }
+h3, h4 { font-size: 24px; }
+
+.form-label,
+.form-control,
+.form-select,
+.btn {
+    font-size: 16px;
 }
 
 .btn-primary {
