@@ -49,7 +49,7 @@
                 <select name="award_level" class="form-select">
                     <option value="">ทั้งหมด</option>
                     @foreach (\App\Models\Award::ALLOWED_AWARD_LEVELS as $level)
-                        <option value="{{ $level }}" @selected(($filters['award_level'] ?? '') === $level)>{{ $level }}</option>
+                        <option value="{{ $level }}" @selected(($filters['award_level'] ?? '') === $level)>{{ \App\Models\Award::LEVEL_LABELS[$level] }}</option>
                     @endforeach
                 </select>
             </div>
@@ -93,7 +93,7 @@
                     @forelse ($awards as $award)
                         <tr>
                             <td>{{ $award->title }}</td>
-                            <td><span class="badge text-bg-light border">{{ $award->award_level }}</span></td>
+                            <td><span class="badge text-bg-light border">{{ $award->award_level_label }}</span></td>
                             <td>{{ $award->award_date ? $award->award_date->format('d/m/').($award->award_date->year + 543) : '' }}</td>
                             <td><span class="badge {{ $statusBadgeClass[$award->status] ?? 'text-bg-light border' }}">{{ $statusLabels[$award->status] ?? $award->status }}</span></td>
                             <td class="text-end">

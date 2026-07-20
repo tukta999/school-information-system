@@ -104,6 +104,17 @@ class Award extends Model
         self::LEVEL_OTHER,
     ];
 
+    public const LEVEL_LABELS = [
+        self::LEVEL_SCHOOL => 'ระดับโรงเรียน',
+        self::LEVEL_NETWORK => 'ระดับกลุ่มโรงเรียน',
+        self::LEVEL_DISTRICT => 'ระดับเขตพื้นที่การศึกษา',
+        self::LEVEL_PROVINCE => 'ระดับจังหวัด',
+        self::LEVEL_REGION => 'ระดับภาค',
+        self::LEVEL_NATIONAL => 'ระดับประเทศ',
+        self::LEVEL_INTERNATIONAL => 'ระดับนานาชาติ',
+        self::LEVEL_OTHER => 'อื่น ๆ',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -209,6 +220,15 @@ class Award extends Model
     public function isStudentType(): bool
     {
         return $this->award_type === self::TYPE_STUDENT;
+    }
+
+    public function getAwardLevelLabelAttribute(): string
+    {
+        if ($this->award_level === self::LEVEL_OTHER && $this->award_level_other) {
+            return $this->award_level_other;
+        }
+
+        return self::LEVEL_LABELS[$this->award_level] ?? (string) $this->award_level;
     }
 
     public function isSchoolType(): bool

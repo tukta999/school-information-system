@@ -4,16 +4,6 @@
 
 @section('content')
     @php
-        $awardLevelLabels = [
-            \App\Models\Award::LEVEL_SCHOOL => 'ระดับโรงเรียน',
-            \App\Models\Award::LEVEL_NETWORK => 'ระดับกลุ่มโรงเรียน',
-            \App\Models\Award::LEVEL_DISTRICT => 'ระดับเขตพื้นที่การศึกษา',
-            \App\Models\Award::LEVEL_PROVINCE => 'ระดับจังหวัด',
-            \App\Models\Award::LEVEL_REGION => 'ระดับภาค',
-            \App\Models\Award::LEVEL_NATIONAL => 'ระดับประเทศ',
-            \App\Models\Award::LEVEL_INTERNATIONAL => 'ระดับนานาชาติ',
-            \App\Models\Award::LEVEL_OTHER => 'อื่น ๆ',
-        ];
         $statusLabels = [
             \App\Models\Award::STATUS_DRAFT => 'ร่าง',
             \App\Models\Award::STATUS_PENDING => 'รออนุมัติ',
@@ -37,9 +27,7 @@
 
         $canManageThisAward = auth()->user()->can('awards.students.manage-all')
             || ($award->created_by === auth()->id() && auth()->user()->can('awards.students.manage-own'));
-        $awardLevelDisplay = $award->award_level === \App\Models\Award::LEVEL_OTHER
-            ? ($award->award_level_other ?: ($awardLevelLabels[\App\Models\Award::LEVEL_OTHER]))
-            : ($awardLevelLabels[$award->award_level] ?? $award->award_level);
+        $awardLevelDisplay = $award->award_level_label;
     @endphp
 
     <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">

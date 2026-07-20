@@ -21,16 +21,7 @@
             'last_name'  => $p->pivot->last_name,
             'duty_role'  => $p->pivot->duty_role,
         ])->values()->all() : []);
-    $awardLevelLabels = [
-        'school'        => 'ระดับโรงเรียน',
-        'network'       => 'ระดับกลุ่มโรงเรียน',
-        'district'      => 'ระดับเขตพื้นที่การศึกษา',
-        'province'      => 'ระดับจังหวัด',
-        'region'        => 'ระดับภาค',
-        'national'      => 'ระดับประเทศ',
-        'international' => 'ระดับนานาชาติ',
-        'other'         => 'อื่น ๆ',
-    ];
+    $awardLevelLabels = \App\Models\Award::LEVEL_LABELS;
 @endphp
 
 {{-- ======================== Card 1: ข้อมูลรางวัล ======================== --}}
