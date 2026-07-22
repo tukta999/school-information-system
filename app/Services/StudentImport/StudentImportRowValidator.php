@@ -125,8 +125,8 @@ class StudentImportRowValidator
                 $errors[] = 'prefix ต้องไม่เกิน 50 ตัวอักษร';
             }
 
-            if (! in_array($gender, Student::ALLOWED_GENDERS, true)) {
-                $errors[] = 'gender ต้องเป็นค่า male, female, unspecified, ชาย, หญิง หรือ ไม่ระบุ';
+            if (! in_array($gender, Student::SELECTABLE_GENDERS, true)) {
+                $errors[] = 'gender ต้องเป็นค่า male, female, ชาย หรือ หญิง';
             }
 
             if ($firstName === null || $firstName === '') {
@@ -248,7 +248,6 @@ class StudentImportRowValidator
         return match (mb_strtolower(trim($value))) {
             Student::GENDER_MALE, 'm', 'ชาย' => Student::GENDER_MALE,
             Student::GENDER_FEMALE, 'f', 'หญิง' => Student::GENDER_FEMALE,
-            Student::GENDER_UNSPECIFIED, 'unknown', 'u', 'ไม่ระบุ', 'ไม่ทราบ' => Student::GENDER_UNSPECIFIED,
             default => null,
         };
     }

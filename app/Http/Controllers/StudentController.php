@@ -73,7 +73,7 @@ class StudentController extends Controller
             $query->where('status', $request->input('status'));
         }
 
-        if (in_array($request->input('gender'), Student::ALLOWED_GENDERS, true)) {
+        if (in_array($request->input('gender'), Student::SELECTABLE_GENDERS, true)) {
             $query->where('gender_snapshot', $request->input('gender'));
         }
 
@@ -160,7 +160,7 @@ class StudentController extends Controller
             $query->where('status', $request->input('status'));
         }
 
-        if (in_array($request->input('gender'), Student::ALLOWED_GENDERS, true)) {
+        if (in_array($request->input('gender'), Student::SELECTABLE_GENDERS, true)) {
             $query->where('gender_snapshot', $request->input('gender'));
         }
 

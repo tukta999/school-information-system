@@ -29,6 +29,11 @@ class Student extends Model
 
     public const GENDER_UNSPECIFIED = 'unspecified';
 
+    public const SELECTABLE_GENDERS = [
+        self::GENDER_MALE,
+        self::GENDER_FEMALE,
+    ];
+
     public const ALLOWED_GENDERS = [
         self::GENDER_MALE,
         self::GENDER_FEMALE,

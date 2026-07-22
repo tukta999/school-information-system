@@ -74,7 +74,7 @@
                 <label class="form-label small text-muted">เพศ</label>
                 <select name="gender" class="form-select">
                     <option value="">ทั้งหมด</option>
-                    @foreach (\App\Models\Student::ALLOWED_GENDERS as $gender)
+                    @foreach (\App\Models\Student::SELECTABLE_GENDERS as $gender)
                         <option value="{{ $gender }}" @selected(($filters['gender'] ?? '') === $gender)>{{ \App\Models\Student::genderLabel($gender) }}</option>
                     @endforeach
                 </select>

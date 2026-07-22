@@ -87,7 +87,7 @@
                     <label class="form-label" for="gender_snapshot">เพศ</label>
                     <select id="gender_snapshot" name="gender_snapshot"
                         class="form-select @error('gender_snapshot') is-invalid @enderror" required @disabled(! $canEdit)>
-                        @foreach (\App\Models\Student::ALLOWED_GENDERS as $gender)
+                        @foreach (\App\Models\Student::SELECTABLE_GENDERS as $gender)
                             <option value="{{ $gender }}" @selected(old('gender_snapshot', $currentEnrollment->gender_snapshot) === $gender)>
                                 {{ \App\Models\Student::genderLabel($gender) }}
                             </option>

@@ -64,7 +64,7 @@ class UpdateStudentRequest extends FormRequest
         return [
             'student_code' => ['bail', 'required', 'string', 'size:5', 'regex:/^\d{5}$/', Rule::unique('students', 'student_code')->ignore($student->id)],
             'prefix_snapshot' => ['required', 'string', 'max:50'],
-            'gender_snapshot' => ['required', Rule::in(Student::ALLOWED_GENDERS)],
+            'gender_snapshot' => ['required', Rule::in(Student::SELECTABLE_GENDERS)],
             'first_name_snapshot' => ['required', 'string', 'max:255'],
             'last_name_snapshot' => ['required', 'string', 'max:255'],
             'sync_master_identity' => ['sometimes', 'boolean'],

@@ -32,7 +32,7 @@
         <label class="form-label" for="gender">เพศ</label>
         <select id="gender" name="gender" class="form-select @error('gender') is-invalid @enderror" required>
             <option value="">-- เลือกเพศ --</option>
-            @foreach (\App\Models\Student::ALLOWED_GENDERS as $gender)
+            @foreach (\App\Models\Student::SELECTABLE_GENDERS as $gender)
                 <option value="{{ $gender }}" @selected(old('gender', $student?->gender) === $gender)>
                     {{ \App\Models\Student::genderLabel($gender) }}
                 </option>

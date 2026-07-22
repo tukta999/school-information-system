@@ -161,7 +161,7 @@ class StudentImportController extends Controller
         $genderValidation->setErrorStyle(DataValidation::STYLE_STOP);
         $genderValidation->setAllowBlank(false);
         $genderValidation->setShowErrorMessage(true);
-        $genderValidation->setFormula1('"ชาย,หญิง,ไม่ระบุ"');
+        $genderValidation->setFormula1('"ชาย,หญิง"');
         $genderValidation->setSqref('C2:C1000');
 
         $statusValidation = $sheet->getCell('H2')->getDataValidation();
@@ -173,7 +173,7 @@ class StudentImportController extends Controller
         $statusValidation->setSqref('H2:H1000');
 
         $sheet->getComment('A1')->getText()->createTextRun('เลขประจำตัวนักเรียนต้องเป็นตัวเลข 5 หลัก');
-        $sheet->getComment('C1')->getText()->createTextRun('กรอก ชาย, หญิง หรือ ไม่ระบุ');
+        $sheet->getComment('C1')->getText()->createTextRun('กรอก ชาย หรือ หญิง');
         $sheet->getComment('F1')->getText()->createTextRun('รหัสห้อง เช่น 101 หรือ ม.101');
 
         return response()->streamDownload(function () use ($spreadsheet) {
