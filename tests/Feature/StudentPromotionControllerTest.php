@@ -227,6 +227,7 @@ class StudentPromotionControllerTest extends TestCase
             $this->assertSame(DataType::TYPE_STRING, $promotionSheet->getCell('A2')->getDataType());
             $this->assertSame('เด็กหญิง', $promotionSheet->getCell('B2')->getValue());
             $this->assertSame('หญิง', $promotionSheet->getCell('C2')->getValue());
+            $this->assertSame('"ชาย,หญิง"', $promotionSheet->getCell('C2')->getDataValidation()->getFormula1());
             $this->assertSame('ชื่อในปีเดิม', $promotionSheet->getCell('D2')->getValue());
             $this->assertSame('นามสกุลในปีเดิม', $promotionSheet->getCell('E2')->getValue());
             $this->assertSame('201', $promotionSheet->getCell('F2')->getValue());
@@ -418,6 +419,7 @@ class StudentPromotionControllerTest extends TestCase
             'student_number' => $studentNumber,
             'status' => $status,
             'prefix_snapshot' => $student->prefix,
+            'gender_snapshot' => $student->gender,
             'first_name_snapshot' => $student->first_name,
             'last_name_snapshot' => $student->last_name,
         ]);

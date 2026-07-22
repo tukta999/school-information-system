@@ -108,6 +108,9 @@ class StudentControllerTest extends TestCase
             ->get(route('students.create'));
 
         $response->assertOk();
+        $response->assertSee('value="male"', false);
+        $response->assertSee('value="female"', false);
+        $response->assertDontSee('value="unspecified"', false);
     }
 
     // --- Academic year dropdown filtering ---

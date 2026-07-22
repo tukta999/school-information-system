@@ -38,7 +38,7 @@ class StudentReportControllerTest extends TestCase
         $this->enroll($class101, Student::GENDER_MALE, 2);
         $this->enroll($class101, Student::GENDER_FEMALE, 3);
         $this->enroll($class102, Student::GENDER_FEMALE, 1);
-        $this->enroll($class102, Student::GENDER_UNSPECIFIED, 2);
+        $this->enroll($class102, Student::GENDER_FEMALE, 2);
         $this->enroll($otherClass, Student::GENDER_MALE, 1);
 
         $report = app(StudentReportService::class)->summary($year);
@@ -48,14 +48,12 @@ class StudentReportControllerTest extends TestCase
         $this->assertSame(5, $report['total']);
         $this->assertSame([
             Student::GENDER_MALE => 2,
-            Student::GENDER_FEMALE => 2,
-            Student::GENDER_UNSPECIFIED => 1,
+            Student::GENDER_FEMALE => 3,
         ], $report['gender_totals']);
         $this->assertSame(['101', '102', '201'], array_column($report['rows'], 'class_code'));
         $this->assertSame([
             Student::GENDER_MALE => 2,
             Student::GENDER_FEMALE => 1,
-            Student::GENDER_UNSPECIFIED => 0,
         ], $report['rows'][0]['gender_counts']);
         $this->assertSame(5, $report['grades'][0]['total']);
         $this->assertSame(2, $report['grades'][0]['room_count']);
@@ -76,7 +74,7 @@ class StudentReportControllerTest extends TestCase
         $this->enroll($class101, Student::GENDER_MALE, 2);
         $this->enroll($class101, Student::GENDER_FEMALE, 3);
         $this->enroll($class102, Student::GENDER_FEMALE, 1);
-        $this->enroll($class102, Student::GENDER_UNSPECIFIED, 2);
+        $this->enroll($class102, Student::GENDER_FEMALE, 2);
 
         $response = $this->actingAs($this->userWithRole('executive'))->get(route('students.reports.summary.export', [
             'academic_year_id' => $year->id,
@@ -99,36 +97,32 @@ class StudentReportControllerTest extends TestCase
             $this->assertNotNull($classSheet);
             $this->assertNotNull($gradeSheet);
             $this->assertSame(
-                ['ห้องเรียน', 'ชาย', 'หญิง', 'ไม่ระบุ', 'รวม'],
-                $classSheet->rangeToArray('A4:E4')[0],
+                ['ห้องเรียน', 'ชาย', 'หญิง', 'รวม'],
+                $classSheet->rangeToArray('A4:D4')[0],
             );
             $this->assertSame('ม.101', $classSheet->getCell('A5')->getValue());
             $this->assertSame(2, $classSheet->getCell('B5')->getValue());
             $this->assertSame(1, $classSheet->getCell('C5')->getValue());
-            $this->assertSame(0, $classSheet->getCell('D5')->getValue());
-            $this->assertSame(3, $classSheet->getCell('E5')->getValue());
+            $this->assertSame(3, $classSheet->getCell('D5')->getValue());
             $this->assertSame('ม.102', $classSheet->getCell('A6')->getValue());
-            $this->assertSame(1, $classSheet->getCell('C6')->getValue());
-            $this->assertSame(1, $classSheet->getCell('D6')->getValue());
+            $this->assertSame(2, $classSheet->getCell('C6')->getValue());
+            $this->assertSame(2, $classSheet->getCell('D6')->getValue());
             $this->assertSame('รวมทั้งปีการศึกษา', $classSheet->getCell('A8')->getValue());
             $this->assertSame(2, $classSheet->getCell('B8')->getValue());
-            $this->assertSame(2, $classSheet->getCell('C8')->getValue());
-            $this->assertSame(1, $classSheet->getCell('D8')->getValue());
-            $this->assertSame(5, $classSheet->getCell('E8')->getValue());
+            $this->assertSame(3, $classSheet->getCell('C8')->getValue());
+            $this->assertSame(5, $classSheet->getCell('D8')->getValue());
             $this->assertSame('E5F2F8', $classSheet->getStyle('B5')->getFill()->getStartColor()->getRGB());
             $this->assertSame('FAE8ED', $classSheet->getStyle('C5')->getFill()->getStartColor()->getRGB());
-            $this->assertSame('EEF1F4', $classSheet->getStyle('D5')->getFill()->getStartColor()->getRGB());
             $this->assertSame(
-                ['ระดับชั้น', 'จำนวนห้อง', 'ชาย', 'หญิง', 'ไม่ระบุ', 'รวม'],
-                $gradeSheet->rangeToArray('A4:F4')[0],
+                ['ระดับชั้น', 'จำนวนห้อง', 'ชาย', 'หญิง', 'รวม'],
+                $gradeSheet->rangeToArray('A4:E4')[0],
             );
             $this->assertSame('ม.1', $gradeSheet->getCell('A5')->getValue());
             $this->assertSame(2, $gradeSheet->getCell('B5')->getValue());
             $this->assertSame(2, $gradeSheet->getCell('C5')->getValue());
-            $this->assertSame(2, $gradeSheet->getCell('D5')->getValue());
-            $this->assertSame(1, $gradeSheet->getCell('E5')->getValue());
-            $this->assertSame(5, $gradeSheet->getCell('F5')->getValue());
-            $this->assertSame(5, $gradeSheet->getCell('F11')->getValue());
+            $this->assertSame(3, $gradeSheet->getCell('D5')->getValue());
+            $this->assertSame(5, $gradeSheet->getCell('E5')->getValue());
+            $this->assertSame(5, $gradeSheet->getCell('E11')->getValue());
             $this->assertSame(2569, (int) $spreadsheet->getProperties()->getCustomPropertyValue('academic_year_be'));
 
             $spreadsheet->disconnectWorksheets();

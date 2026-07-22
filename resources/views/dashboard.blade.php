@@ -33,21 +33,19 @@
                 ['label' => 'นักเรียนทั้งหมด', 'value' => $totalStudents, 'icon' => 'bi-people-fill', 'tone' => 'total'],
                 ['label' => 'ชาย', 'value' => $genderCounts[\App\Models\Student::GENDER_MALE], 'icon' => 'bi-gender-male', 'tone' => 'male'],
                 ['label' => 'หญิง', 'value' => $genderCounts[\App\Models\Student::GENDER_FEMALE], 'icon' => 'bi-gender-female', 'tone' => 'female'],
-                ['label' => 'ไม่ระบุ', 'value' => $genderCounts[\App\Models\Student::GENDER_UNSPECIFIED], 'icon' => 'bi-question-lg', 'tone' => 'unspecified'],
             ];
             $studentGenderChartData = [
-                'labels' => ['ชาย', 'หญิง', 'ไม่ระบุ'],
+                'labels' => ['ชาย', 'หญิง'],
                 'values' => [
                     $genderCounts[\App\Models\Student::GENDER_MALE],
                     $genderCounts[\App\Models\Student::GENDER_FEMALE],
-                    $genderCounts[\App\Models\Student::GENDER_UNSPECIFIED],
                 ],
             ];
         @endphp
 
         <div class="row g-3 mb-4">
             @foreach ($summaryCards as $card)
-                <div class="col-6 col-xl-3">
+                <div class="col-12 col-sm-4">
                     <div class="card dashboard-metric h-100 p-3" data-tone="{{ $card['tone'] }}">
                         <div class="d-flex align-items-center gap-3">
                             <div class="dashboard-metric-icon" aria-hidden="true">
@@ -90,7 +88,6 @@
             <ul class="visually-hidden">
                 <li>ชาย {{ number_format($genderCounts[\App\Models\Student::GENDER_MALE]) }} คน</li>
                 <li>หญิง {{ number_format($genderCounts[\App\Models\Student::GENDER_FEMALE]) }} คน</li>
-                <li>ไม่ระบุ {{ number_format($genderCounts[\App\Models\Student::GENDER_UNSPECIFIED]) }} คน</li>
             </ul>
         </div>
 
@@ -118,14 +115,13 @@
                             <th scope="col" class="report-room-heading">ห้องเรียน</th>
                             <th scope="col" class="report-gender-count report-column-male">ชาย</th>
                             <th scope="col" class="report-gender-count report-column-female">หญิง</th>
-                            <th scope="col" class="report-gender-count report-column-unspecified">ไม่ระบุ</th>
                             <th scope="col" class="text-end report-column-total">รวม</th>
                         </tr>
                     </thead>
                     <tbody>
                         @if ($classReport['room_count'] === 0)
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-5">
+                                <td colspan="4" class="text-center text-muted py-5">
                                     <i class="bi bi-door-open d-block fs-3 mb-2" aria-hidden="true"></i>
                                     ยังไม่มีข้อมูลห้องเรียนในปีการศึกษานี้
                                 </td>
@@ -146,7 +142,6 @@
                                         </td>
                                         <td class="report-count report-gender-count report-column-male">{{ number_format($row['gender_counts'][\App\Models\Student::GENDER_MALE]) }}</td>
                                         <td class="report-count report-gender-count report-column-female">{{ number_format($row['gender_counts'][\App\Models\Student::GENDER_FEMALE]) }}</td>
-                                        <td class="report-count report-gender-count report-column-unspecified">{{ number_format($row['gender_counts'][\App\Models\Student::GENDER_UNSPECIFIED]) }}</td>
                                         <td class="report-count report-column-total fw-semibold">{{ number_format($row['total']) }}</td>
                                     </tr>
                                 @endforeach
@@ -155,7 +150,6 @@
                                     <th scope="row">รวมระดับชั้น ม.{{ $grade['grade_level'] }}</th>
                                     <td class="report-count report-gender-count">{{ number_format($grade['gender_counts'][\App\Models\Student::GENDER_MALE]) }}</td>
                                     <td class="report-count report-gender-count">{{ number_format($grade['gender_counts'][\App\Models\Student::GENDER_FEMALE]) }}</td>
-                                    <td class="report-count report-gender-count">{{ number_format($grade['gender_counts'][\App\Models\Student::GENDER_UNSPECIFIED]) }}</td>
                                     <td class="report-count">{{ number_format($grade['total']) }}</td>
                                 </tr>
                             @endforeach
@@ -166,7 +160,6 @@
                             <th scope="row">รวมทั้งปีการศึกษา</th>
                             <td class="report-count report-gender-count">{{ number_format($classReport['gender_totals'][\App\Models\Student::GENDER_MALE]) }}</td>
                             <td class="report-count report-gender-count">{{ number_format($classReport['gender_totals'][\App\Models\Student::GENDER_FEMALE]) }}</td>
-                            <td class="report-count report-gender-count">{{ number_format($classReport['gender_totals'][\App\Models\Student::GENDER_UNSPECIFIED]) }}</td>
                             <td class="report-count">{{ number_format($classReport['total']) }}</td>
                         </tr>
                     </tfoot>

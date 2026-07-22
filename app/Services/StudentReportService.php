@@ -24,12 +24,9 @@ class StudentReportService
 
     private const FEMALE_COLOR = 'FAE8ED';
 
-    private const UNSPECIFIED_COLOR = 'EEF1F4';
-
     private const GENDER_COUNT_ATTRIBUTES = [
         Student::GENDER_MALE => 'male_count',
         Student::GENDER_FEMALE => 'female_count',
-        Student::GENDER_UNSPECIFIED => 'unspecified_count',
     ];
 
     /**
@@ -158,14 +155,13 @@ class StudentReportService
     /** @param array<string, mixed> $report */
     private function writeClassSheet(Worksheet $sheet, AcademicYear $academicYear, array $report): void
     {
-        $lastColumn = 'E';
+        $lastColumn = 'D';
         $this->writeTitle($sheet, $lastColumn, $academicYear, 'สรุปจำนวนนักเรียนรายห้อง');
 
         $headers = [
             'ห้องเรียน',
             Student::genderLabel(Student::GENDER_MALE),
             Student::genderLabel(Student::GENDER_FEMALE),
-            Student::genderLabel(Student::GENDER_UNSPECIFIED),
             'รวม',
         ];
         $sheet->fromArray($headers, null, 'A4');
@@ -177,8 +173,7 @@ class StudentReportService
             $sheet->setCellValue("A{$rowNumber}", $row['display_name']);
             $sheet->setCellValue("B{$rowNumber}", $row['gender_counts'][Student::GENDER_MALE]);
             $sheet->setCellValue("C{$rowNumber}", $row['gender_counts'][Student::GENDER_FEMALE]);
-            $sheet->setCellValue("D{$rowNumber}", $row['gender_counts'][Student::GENDER_UNSPECIFIED]);
-            $sheet->setCellValue("E{$rowNumber}", $row['total']);
+            $sheet->setCellValue("D{$rowNumber}", $row['total']);
 
             $rowNumber++;
         }
@@ -186,32 +181,31 @@ class StudentReportService
         $lastDataRow = $rowNumber - 1;
 
         if ($report['room_count'] === 0) {
-            $sheet->mergeCells("A{$rowNumber}:E{$rowNumber}");
+            $sheet->mergeCells("A{$rowNumber}:D{$rowNumber}");
             $sheet->setCellValue("A{$rowNumber}", 'ไม่มีข้อมูลห้องเรียนในปีการศึกษานี้');
             $sheet->getStyle("A{$rowNumber}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
             $rowNumber++;
         } else {
-            $sheet->setAutoFilter("A4:E{$lastDataRow}");
+            $sheet->setAutoFilter("A4:D{$lastDataRow}");
         }
 
         $totalRow = $rowNumber;
         $sheet->setCellValue("A{$totalRow}", 'รวมทั้งปีการศึกษา');
         $sheet->setCellValue("B{$totalRow}", $report['gender_totals'][Student::GENDER_MALE]);
         $sheet->setCellValue("C{$totalRow}", $report['gender_totals'][Student::GENDER_FEMALE]);
-        $sheet->setCellValue("D{$totalRow}", $report['gender_totals'][Student::GENDER_UNSPECIFIED]);
-        $sheet->setCellValue("E{$totalRow}", $report['total']);
+        $sheet->setCellValue("D{$totalRow}", $report['total']);
 
-        $this->styleHeader($sheet, 'A4:E4');
-        $this->styleTable($sheet, "A4:E{$totalRow}");
-        $this->styleGenderColumns($sheet, $firstDataRow, $totalRow - 1, 'B', 'C', 'D');
-        $this->styleTotalRow($sheet, "A{$totalRow}:E{$totalRow}");
+        $this->styleHeader($sheet, 'A4:D4');
+        $this->styleTable($sheet, "A4:D{$totalRow}");
+        $this->styleGenderColumns($sheet, $firstDataRow, $totalRow - 1, 'B', 'C');
+        $this->styleTotalRow($sheet, "A{$totalRow}:D{$totalRow}");
 
         if ($lastDataRow >= $firstDataRow) {
             $sheet->getStyle("A{$firstDataRow}:A{$lastDataRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
         }
 
-        $sheet->getStyle("B5:E{$totalRow}")->getNumberFormat()->setFormatCode('#,##0');
-        $sheet->getStyle("B5:E{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $sheet->getStyle("B5:D{$totalRow}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("B5:D{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         $sheet->freezePane('A5');
         $sheet->getPageSetup()
             ->setOrientation(PageSetup::ORIENTATION_LANDSCAPE)
@@ -219,7 +213,7 @@ class StudentReportService
             ->setFitToHeight(0);
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(1, 4);
 
-        foreach (['A' => 20, 'B' => 14, 'C' => 14, 'D' => 16, 'E' => 14] as $column => $width) {
+        foreach (['A' => 20, 'B' => 14, 'C' => 14, 'D' => 14] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
     }
@@ -227,7 +221,7 @@ class StudentReportService
     /** @param array<string, mixed> $report */
     private function writeGradeSheet(Worksheet $sheet, AcademicYear $academicYear, array $report): void
     {
-        $lastColumn = 'F';
+        $lastColumn = 'E';
         $this->writeTitle($sheet, $lastColumn, $academicYear, 'สรุปจำนวนนักเรียนตามระดับชั้น');
 
         $headers = [
@@ -235,7 +229,6 @@ class StudentReportService
             'จำนวนห้อง',
             Student::genderLabel(Student::GENDER_MALE),
             Student::genderLabel(Student::GENDER_FEMALE),
-            Student::genderLabel(Student::GENDER_UNSPECIFIED),
             'รวม',
         ];
         $sheet->fromArray($headers, null, 'A4');
@@ -247,8 +240,7 @@ class StudentReportService
             $sheet->setCellValue("B{$rowNumber}", $grade['room_count']);
             $sheet->setCellValue("C{$rowNumber}", $grade['gender_counts'][Student::GENDER_MALE]);
             $sheet->setCellValue("D{$rowNumber}", $grade['gender_counts'][Student::GENDER_FEMALE]);
-            $sheet->setCellValue("E{$rowNumber}", $grade['gender_counts'][Student::GENDER_UNSPECIFIED]);
-            $sheet->setCellValue("F{$rowNumber}", $grade['total']);
+            $sheet->setCellValue("E{$rowNumber}", $grade['total']);
             $rowNumber++;
         }
 
@@ -257,20 +249,19 @@ class StudentReportService
         $sheet->setCellValue("B{$totalRow}", $report['room_count']);
         $sheet->setCellValue("C{$totalRow}", $report['gender_totals'][Student::GENDER_MALE]);
         $sheet->setCellValue("D{$totalRow}", $report['gender_totals'][Student::GENDER_FEMALE]);
-        $sheet->setCellValue("E{$totalRow}", $report['gender_totals'][Student::GENDER_UNSPECIFIED]);
-        $sheet->setCellValue("F{$totalRow}", $report['total']);
+        $sheet->setCellValue("E{$totalRow}", $report['total']);
 
-        $this->styleHeader($sheet, 'A4:F4');
-        $this->styleTable($sheet, "A4:F{$totalRow}");
-        $this->styleGenderColumns($sheet, 5, $totalRow - 1, 'C', 'D', 'E');
-        $this->styleTotalRow($sheet, "A{$totalRow}:F{$totalRow}");
-        $sheet->getStyle("B5:F{$totalRow}")->getNumberFormat()->setFormatCode('#,##0');
-        $sheet->getStyle("B5:F{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
+        $this->styleHeader($sheet, 'A4:E4');
+        $this->styleTable($sheet, "A4:E{$totalRow}");
+        $this->styleGenderColumns($sheet, 5, $totalRow - 1, 'C', 'D');
+        $this->styleTotalRow($sheet, "A{$totalRow}:E{$totalRow}");
+        $sheet->getStyle("B5:E{$totalRow}")->getNumberFormat()->setFormatCode('#,##0');
+        $sheet->getStyle("B5:E{$totalRow}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_RIGHT);
         $sheet->freezePane('A5');
         $sheet->getPageSetup()->setFitToWidth(1)->setFitToHeight(0);
         $sheet->getPageSetup()->setRowsToRepeatAtTopByStartAndEnd(1, 4);
 
-        foreach (['A' => 20, 'B' => 16, 'C' => 14, 'D' => 14, 'E' => 16, 'F' => 14] as $column => $width) {
+        foreach (['A' => 20, 'B' => 16, 'C' => 14, 'D' => 14, 'E' => 14] as $column => $width) {
             $sheet->getColumnDimension($column)->setWidth($width);
         }
     }
@@ -329,7 +320,6 @@ class StudentReportService
         int $lastRow,
         string $maleColumn,
         string $femaleColumn,
-        string $unspecifiedColumn,
     ): void {
         if ($lastRow < $firstRow) {
             return;
@@ -338,7 +328,6 @@ class StudentReportService
         foreach ([
             $maleColumn => self::MALE_COLOR,
             $femaleColumn => self::FEMALE_COLOR,
-            $unspecifiedColumn => self::UNSPECIFIED_COLOR,
         ] as $column => $color) {
             $sheet->getStyle("{$column}{$firstRow}:{$column}{$lastRow}")->getFill()
                 ->setFillType(Fill::FILL_SOLID)

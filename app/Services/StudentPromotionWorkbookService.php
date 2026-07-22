@@ -260,7 +260,7 @@ class StudentPromotionWorkbookService
             $genderValidation->setErrorStyle(DataValidation::STYLE_STOP);
             $genderValidation->setAllowBlank(false);
             $genderValidation->setShowErrorMessage(true);
-            $genderValidation->setFormula1('"ชาย,หญิง,ไม่ระบุ"');
+            $genderValidation->setFormula1('"ชาย,หญิง"');
 
             $statusValidation = $sheet->getCell("H{$rowNumber}")->getDataValidation();
             $statusValidation->setType(DataValidation::TYPE_LIST);
@@ -288,7 +288,7 @@ class StudentPromotionWorkbookService
         }
 
         $sheet->getComment('A1')->getText()->createTextRun('เลขประจำตัวนักเรียนต้องเป็นตัวเลข 5 หลัก');
-        $sheet->getComment('C1')->getText()->createTextRun('กรอก ชาย, หญิง หรือ ไม่ระบุ');
+        $sheet->getComment('C1')->getText()->createTextRun('กรอก ชาย หรือ หญิง');
         $sheet->getComment('F1')->getText()->createTextRun("รหัสห้องที่เสนอสำหรับปี พ.ศ. {$targetYear->year_be}");
         $sheet->getComment('G1')->getText()->createTextRun('ตรวจสอบเลขที่ที่มีพื้นหลังสีเหลืองก่อนนำเข้า');
     }

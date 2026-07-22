@@ -565,7 +565,6 @@ a:hover { color: var(--clr-primary-hover); }
 .dashboard-metric[data-tone="total"] { --metric-color: #27866f; --metric-bg: rgba(39,134,111,.13); }
 .dashboard-metric[data-tone="male"] { --metric-color: #2e86ab; --metric-bg: rgba(46,134,171,.13); }
 .dashboard-metric[data-tone="female"] { --metric-color: #d45d79; --metric-bg: rgba(212,93,121,.13); }
-.dashboard-metric[data-tone="unspecified"] { --metric-color: #7a8494; --metric-bg: rgba(122,132,148,.15); }
 .dashboard-metric-icon {
     width: 44px;
     height: 44px;
@@ -590,7 +589,7 @@ a:hover { color: var(--clr-primary-hover); }
 }
 .dashboard-report-card { overflow: hidden; }
 .dashboard-report-table {
-    min-width: 620px;
+    min-width: 540px;
     letter-spacing: 0;
 }
 .dashboard-report-table th {
@@ -627,9 +626,6 @@ a:hover { color: var(--clr-primary-hover); }
 .dashboard-report-table tbody tr:not(.report-grade-total-row) > .report-column-female {
     background: color-mix(in srgb, #d45d79 9%, var(--clr-card));
 }
-.dashboard-report-table tbody tr:not(.report-grade-total-row) > .report-column-unspecified {
-    background: color-mix(in srgb, #7a8494 9%, var(--clr-card));
-}
 .dashboard-report-table tbody tr:not(.report-grade-total-row) > .report-column-total {
     background: color-mix(in srgb, #27866f 10%, var(--clr-card));
 }
@@ -642,11 +638,6 @@ a:hover { color: var(--clr-primary-hover); }
     background: color-mix(in srgb, #d45d79 18%, var(--clr-card));
     border-top: 3px solid #d45d79;
     color: color-mix(in srgb, #d45d79 76%, var(--clr-text));
-}
-.dashboard-report-table thead .report-column-unspecified {
-    background: color-mix(in srgb, #7a8494 18%, var(--clr-card));
-    border-top: 3px solid #7a8494;
-    color: color-mix(in srgb, #7a8494 72%, var(--clr-text));
 }
 .dashboard-report-table thead .report-column-total {
     background: color-mix(in srgb, #27866f 18%, var(--clr-card));

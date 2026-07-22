@@ -151,6 +151,14 @@ class StudentImportRowValidatorTest extends TestCase
         $this->assertStringContainsString('gender', implode(' ', $result[1]['errors']));
     }
 
+    public function test_unspecified_gender_is_rejected(): void
+    {
+        $result = $this->validator->validateRows([1 => $this->validRow(['gender' => 'ไม่ระบุ'])]);
+
+        $this->assertNotEmpty($result[1]['errors']);
+        $this->assertStringContainsString('ชาย หรือ หญิง', implode(' ', $result[1]['errors']));
+    }
+
     public function test_duplicate_student_code_within_file_is_invalid(): void
     {
         $rows = [

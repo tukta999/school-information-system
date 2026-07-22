@@ -24,33 +24,34 @@ class DashboardControllerTest extends TestCase
             'student_code' => '00001',
             'gender' => Student::GENDER_MALE,
         ]);
-        $unspecifiedStudent = Student::factory()->create([
+        $maleStudent = Student::factory()->create([
             'student_code' => '00002',
-            'gender' => Student::GENDER_UNSPECIFIED,
+            'gender' => Student::GENDER_MALE,
         ]);
 
         $this->createEnrollment($sameStudent, $olderYear, Student::GENDER_MALE, 1);
         $this->createEnrollment($sameStudent, $latestYearWithData, Student::GENDER_FEMALE, 1);
-        $this->createEnrollment($unspecifiedStudent, $latestYearWithData, Student::GENDER_UNSPECIFIED, 2);
+        $this->createEnrollment($maleStudent, $latestYearWithData, Student::GENDER_MALE, 2);
 
         $response = $this->actingAs(User::factory()->create())->get(route('dashboard'));
 
         $response->assertOk();
         $response->assertViewHas('selectedYear', fn (AcademicYear $year) => $year->is($latestYearWithData));
         $response->assertViewHas('totalStudents', 2);
-        $response->assertViewHas('genderCounts', fn (array $counts) => $counts[Student::GENDER_MALE] === 0
+        $response->assertViewHas('genderCounts', fn (array $counts) => $counts[Student::GENDER_MALE] === 1
             && $counts[Student::GENDER_FEMALE] === 1
-            && $counts[Student::GENDER_UNSPECIFIED] === 1
+            && ! array_key_exists(Student::GENDER_UNSPECIFIED, $counts)
         );
         $response->assertViewHas('classReport', fn (array $report) => $report['total'] === 2
             && $report['room_count'] === 2
-            && $report['gender_totals'][Student::GENDER_MALE] === 0
+            && $report['gender_totals'][Student::GENDER_MALE] === 1
             && $report['gender_totals'][Student::GENDER_FEMALE] === 1
-            && $report['gender_totals'][Student::GENDER_UNSPECIFIED] === 1
+            && ! array_key_exists(Student::GENDER_UNSPECIFIED, $report['gender_totals'])
         );
         $response->assertSee('studentGenderChart');
         $response->assertSee('จำนวนนักเรียนแยกตามห้องและเพศ');
-        $response->assertSeeInOrder(['ห้องเรียน', 'ชาย', 'หญิง', 'ไม่ระบุ', 'รวม']);
+        $response->assertSeeInOrder(['ห้องเรียน', 'ชาย', 'หญิง', 'รวม']);
+        $response->assertDontSee('ไม่ระบุ');
         $response->assertSee('ม.101');
         $response->assertSee('รวมระดับชั้น ม.1');
         $response->assertSee('รวมทั้งปีการศึกษา');
@@ -76,7 +77,7 @@ class DashboardControllerTest extends TestCase
         $response->assertViewHas('totalStudents', 1);
         $response->assertViewHas('genderCounts', fn (array $counts) => $counts[Student::GENDER_MALE] === 1
             && $counts[Student::GENDER_FEMALE] === 0
-            && $counts[Student::GENDER_UNSPECIFIED] === 0
+            && ! array_key_exists(Student::GENDER_UNSPECIFIED, $counts)
         );
     }
 

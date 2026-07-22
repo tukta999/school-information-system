@@ -40,21 +40,19 @@ class StudentDashboardService
             : null;
         $selectedYear ??= $defaultYear;
 
-        $genderCounts = array_fill_keys(Student::ALLOWED_GENDERS, 0);
+        $genderCounts = array_fill_keys(Student::SELECTABLE_GENDERS, 0);
 
         if ($selectedYear) {
             $counts = StudentEnrollment::query()
                 ->forYear($selectedYear->id)
+                ->whereIn('gender_snapshot', Student::SELECTABLE_GENDERS)
                 ->select('gender_snapshot')
                 ->selectRaw('COUNT(*) AS aggregate')
                 ->groupBy('gender_snapshot')
                 ->get();
 
             foreach ($counts as $count) {
-                $gender = in_array($count->gender_snapshot, Student::ALLOWED_GENDERS, true)
-                    ? $count->gender_snapshot
-                    : Student::GENDER_UNSPECIFIED;
-                $genderCounts[$gender] += (int) $count->aggregate;
+                $genderCounts[$count->gender_snapshot] += (int) $count->aggregate;
             }
         }
 

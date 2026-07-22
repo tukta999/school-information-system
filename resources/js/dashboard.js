@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
             labels: chartData.labels,
             datasets: [{
                 data: chartData.values,
-                backgroundColor: ['#2E86AB', '#D45D79', '#7A8494'],
+                backgroundColor: ['#2E86AB', '#D45D79'],
                 borderColor: cssColor('--clr-card'),
                 borderWidth: 3,
                 hoverOffset: 5,

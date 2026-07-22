@@ -254,7 +254,7 @@ class StudentImportControllerTest extends TestCase
             $this->assertSame('นักเรียน', $sheet->getTitle());
             $this->assertSame('gender', $sheet->getCell('C1')->getValue());
             $this->assertSame('class_code', $sheet->getCell('F1')->getValue());
-            $this->assertSame('"ชาย,หญิง,ไม่ระบุ"', $sheet->getCell('C2')->getDataValidation()->getFormula1());
+            $this->assertSame('"ชาย,หญิง"', $sheet->getCell('C2')->getDataValidation()->getFormula1());
             $this->assertNotNull($studentCodeStyleIndex);
             $this->assertSame(
                 NumberFormat::FORMAT_TEXT,
