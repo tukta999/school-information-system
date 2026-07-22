@@ -2,17 +2,22 @@
 
 namespace App\Services\SpreadsheetReaders;
 
+use PhpOffice\PhpSpreadsheet\Cell\Cell;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 
 class XlsxStudentReader implements SpreadsheetReaderInterface
 {
+    private const PROMOTION_SHEET_NAME = 'เลื่อนชั้น';
+
     public function read(string $absolutePath): array
     {
         $reader = IOFactory::createReaderForFile($absolutePath);
-        $reader->setReadDataOnly(true);
+        // Number formats are required to preserve codes entered as 00123 or formatted with 00000.
+        $reader->setReadDataOnly(false);
 
         $spreadsheet = $reader->load($absolutePath);
-        $sheet = $spreadsheet->getActiveSheet();
+        $sheet = $spreadsheet->getSheetByName(self::PROMOTION_SHEET_NAME)
+            ?? $spreadsheet->getActiveSheet();
 
         $headers = [];
         $rows = [];
@@ -25,7 +30,7 @@ class XlsxStudentReader implements SpreadsheetReaderInterface
 
             $values = [];
             foreach ($cellIterator as $cell) {
-                $values[] = $this->cellToString($cell->getValue());
+                $values[] = $this->cellToString($cell);
             }
 
             if ($rowIndex === 1) {
@@ -51,14 +56,21 @@ class XlsxStudentReader implements SpreadsheetReaderInterface
         return ['headers' => $headers, 'rows' => $rows];
     }
 
-    private function cellToString(mixed $value): ?string
+    private function cellToString(Cell $cell): ?string
     {
+        $value = $cell->getValue();
+
         if ($value === null) {
             return null;
         }
 
         if (is_float($value) || is_int($value)) {
-            // เก็บเลขเต็มโดยไม่มีทศนิยม/scientific notation เพื่อรักษารูปแบบ student_code/room_number
+            $formattedValue = trim($cell->getFormattedValue());
+
+            if (preg_match('/^\d+$/', $formattedValue)) {
+                return $formattedValue;
+            }
+
             if (is_float($value) && floor($value) === $value) {
                 return (string) (int) $value;
             }

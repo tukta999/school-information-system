@@ -2,6 +2,7 @@ import * as bootstrap from 'bootstrap';
 import './awards.js';
 import './class-group-picker.js';
 import './student-award-attachments.js';
+import './dashboard.js';
 
 /* ================================================================
    Theme (Dark / Light Mode)

@@ -62,6 +62,7 @@ class RolePermissionSeeder extends Seeder
         // Permissions พิเศษที่ไม่ sync ให้ Role ใด และให้ super_admin ผ่าน Gate::before เท่านั้น
         Permission::firstOrCreate(['name' => 'academic-years.manage']);
         Permission::firstOrCreate(['name' => 'historical-entry-windows.manage']);
+        Permission::firstOrCreate(['name' => 'students.promote']);
 
         // สร้าง Roles และกำหนดสิทธิ์
 

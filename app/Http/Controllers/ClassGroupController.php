@@ -6,7 +6,10 @@ use App\Http\Requests\StoreClassGroupRequest;
 use App\Models\AcademicYear;
 use App\Models\ClassGroup;
 use App\Services\AcademicCalendarService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class ClassGroupController extends Controller
 {
@@ -17,10 +20,21 @@ class ClassGroupController extends Controller
     public function index(Request $request)
     {
         $request->validate([
-            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
+            'academic_year_id' => [
+                'bail',
+                'required',
+                'integer',
+                Rule::exists('academic_years', 'id')->where(fn ($query) => $query
+                    ->where('year_be', '>=', AcademicYear::MIN_VALID_YEAR_BE)
+                    ->where('year_be', '<=', AcademicYear::maxValidYearBe())),
+            ],
+        ], [
+            'academic_year_id.required' => 'กรุณาเลือกปีการศึกษา',
+            'academic_year_id.exists' => 'เลือกปีการศึกษาได้ตั้งแต่ พ.ศ. '.AcademicYear::MIN_VALID_YEAR_BE.' ถึง '.AcademicYear::maxValidYearBe().' เท่านั้น',
         ]);
 
         $classGroups = ClassGroup::forYear((int) $request->input('academic_year_id'))
+            ->active()
             ->orderBy('grade_level')
             ->orderBy('room_number')
             ->get()
@@ -31,7 +45,7 @@ class ClassGroupController extends Controller
 
     public function store(StoreClassGroupRequest $request)
     {
-        $year = AcademicYear::findOrFail($request->input('academic_year_id'));
+        $year = AcademicYear::validYear()->findOrFail($request->input('academic_year_id'));
 
         abort_unless(
             $this->academicCalendarService->canEnterHistoricalData($request->user(), $year->id, null, 'students'),
@@ -39,12 +53,27 @@ class ClassGroupController extends Controller
             'ไม่สามารถสร้างห้องเรียนในปีการศึกษานี้ได้ในขณะนี้'
         );
 
-        $classGroup = ClassGroup::create([
-            'academic_year_id' => $year->id,
-            'grade_level' => $request->input('grade_level'),
-            'room_number' => $request->input('room_number'),
-            'is_active' => true,
-        ]);
+        try {
+            $classGroup = ClassGroup::create([
+                'academic_year_id' => $year->id,
+                'grade_level' => $request->input('grade_level'),
+                'room_number' => $request->input('room_number'),
+                'is_active' => true,
+            ]);
+        } catch (QueryException $exception) {
+            $alreadyExists = ClassGroup::forYear($year->id)
+                ->where('grade_level', $request->input('grade_level'))
+                ->where('room_number', $request->input('room_number'))
+                ->exists();
+
+            if ($alreadyExists) {
+                throw ValidationException::withMessages([
+                    'room_number' => 'ห้องเรียนนี้มีอยู่แล้วในปีการศึกษาที่เลือก',
+                ]);
+            }
+
+            throw $exception;
+        }
 
         return response()->json(['data' => $this->toArray($classGroup)], 201);
     }

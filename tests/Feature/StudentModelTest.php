@@ -6,6 +6,7 @@ use App\Models\AcademicYear;
 use App\Models\ClassGroup;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -35,7 +36,7 @@ class StudentModelTest extends TestCase
             'student_number' => 1,
         ]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
 
         StudentEnrollment::factory()->create([
             'student_id' => $student->id,
@@ -108,6 +109,29 @@ class StudentModelTest extends TestCase
         $this->assertSame('ใจดี', $enrollment->last_name_snapshot);
     }
 
+    public function test_gender_snapshot_does_not_change_when_master_gender_changes(): void
+    {
+        $student = Student::factory()->create(['gender' => Student::GENDER_MALE]);
+        $classGroup = ClassGroup::factory()->create();
+        $enrollment = StudentEnrollment::factory()->create([
+            'student_id' => $student->id,
+            'academic_year_id' => $classGroup->academic_year_id,
+            'class_group_id' => $classGroup->id,
+            'gender_snapshot' => Student::GENDER_MALE,
+        ]);
+
+        $student->update(['gender' => Student::GENDER_FEMALE]);
+
+        $this->assertSame(Student::GENDER_MALE, $enrollment->refresh()->gender_snapshot);
+    }
+
+    public function test_gender_can_be_inferred_from_clear_thai_prefixes_without_guessing_unknown_prefixes(): void
+    {
+        $this->assertSame(Student::GENDER_MALE, Student::genderFromPrefix('ด.ช.'));
+        $this->assertSame(Student::GENDER_FEMALE, Student::genderFromPrefix('นางสาว'));
+        $this->assertSame(Student::GENDER_UNSPECIFIED, Student::genderFromPrefix('คุณ'));
+    }
+
     public function test_unique_student_number_within_class_and_year(): void
     {
         $classGroup = ClassGroup::factory()->create();
@@ -118,7 +142,7 @@ class StudentModelTest extends TestCase
             'student_number' => 5,
         ]);
 
-        $this->expectException(\Illuminate\Database\QueryException::class);
+        $this->expectException(QueryException::class);
 
         StudentEnrollment::factory()->create([
             'academic_year_id' => $classGroup->academic_year_id,
@@ -127,23 +151,17 @@ class StudentModelTest extends TestCase
         ]);
     }
 
-    public function test_null_student_number_does_not_trigger_unique_constraint(): void
+    public function test_null_student_number_is_rejected(): void
     {
         $classGroup = ClassGroup::factory()->create();
 
-        StudentEnrollment::factory()->create([
-            'academic_year_id' => $classGroup->academic_year_id,
-            'class_group_id' => $classGroup->id,
-            'student_number' => null,
-        ]);
+        $this->expectException(\InvalidArgumentException::class);
 
         StudentEnrollment::factory()->create([
             'academic_year_id' => $classGroup->academic_year_id,
             'class_group_id' => $classGroup->id,
             'student_number' => null,
         ]);
-
-        $this->assertEquals(2, StudentEnrollment::forClassGroup($classGroup->id)->count());
     }
 
     public function test_scope_by_code(): void

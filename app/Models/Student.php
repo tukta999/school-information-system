@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['student_code', 'prefix', 'first_name', 'last_name', 'status'])]
+#[Fillable(['student_code', 'prefix', 'gender', 'first_name', 'last_name', 'status'])]
 class Student extends Model
 {
     /** @use HasFactory<StudentFactory> */
@@ -22,6 +22,24 @@ class Student extends Model
     public const STATUS_TRANSFERRED = 'transferred';
 
     public const STATUS_INACTIVE = 'inactive';
+
+    public const GENDER_MALE = 'male';
+
+    public const GENDER_FEMALE = 'female';
+
+    public const GENDER_UNSPECIFIED = 'unspecified';
+
+    public const ALLOWED_GENDERS = [
+        self::GENDER_MALE,
+        self::GENDER_FEMALE,
+        self::GENDER_UNSPECIFIED,
+    ];
+
+    public const GENDER_LABELS = [
+        self::GENDER_MALE => 'ชาย',
+        self::GENDER_FEMALE => 'หญิง',
+        self::GENDER_UNSPECIFIED => 'ไม่ระบุ',
+    ];
 
     public const ALLOWED_STATUSES = [
         self::STATUS_ACTIVE,
@@ -39,11 +57,28 @@ class Student extends Model
 
     protected $attributes = [
         'status' => self::STATUS_ACTIVE,
+        'gender' => self::GENDER_UNSPECIFIED,
     ];
 
     public static function statusLabel(string $status): string
     {
         return self::STATUS_LABELS[$status] ?? $status;
+    }
+
+    public static function genderLabel(string $gender): string
+    {
+        return self::GENDER_LABELS[$gender] ?? $gender;
+    }
+
+    public static function genderFromPrefix(?string $prefix): string
+    {
+        $normalized = preg_replace('/[\s.]+/u', '', mb_strtolower(trim((string) $prefix))) ?? '';
+
+        return match ($normalized) {
+            'เด็กชาย', 'ดช', 'นาย', 'ชาย', 'สามเณร', 'พระ', 'พระภิกษุ' => self::GENDER_MALE,
+            'เด็กหญิง', 'ดญ', 'นางสาว', 'นส', 'นาง', 'หญิง' => self::GENDER_FEMALE,
+            default => self::GENDER_UNSPECIFIED,
+        };
     }
 
     public function enrollments(): HasMany
@@ -74,6 +109,10 @@ class Student extends Model
         static::saving(function (Student $student) {
             if (! in_array($student->status, self::ALLOWED_STATUSES, true)) {
                 throw new \InvalidArgumentException('Invalid status for student.');
+            }
+
+            if (! in_array($student->gender, self::ALLOWED_GENDERS, true)) {
+                throw new \InvalidArgumentException('Invalid gender for student.');
             }
         });
     }

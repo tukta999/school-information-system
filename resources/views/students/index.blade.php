@@ -5,7 +5,7 @@
 @section('content')
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
         <h1 class="h4 fw-semibold mb-0">รายชื่อนักเรียน</h1>
-        <div class="d-flex gap-2">
+        <div class="d-flex flex-wrap gap-2">
             @can('students.export')
                 <a href="{{ route('students.export', array_merge($filters, ['academic_year_id' => optional($selectedYear)->id])) }}"
                     class="btn btn-outline-primary d-flex align-items-center gap-2">
@@ -19,6 +19,12 @@
                     <span>นำเข้าไฟล์</span>
                 </a>
             @endcan
+            @can('students.promote')
+                <a href="{{ route('students.promotions.create') }}" class="btn btn-outline-primary d-flex align-items-center gap-2">
+                    <i class="bi bi-arrow-up-right-square" aria-hidden="true"></i>
+                    <span>เตรียมเลื่อนชั้น</span>
+                </a>
+            @endcan
             @can('students.manage')
                 <a href="{{ route('students.create') }}" class="btn btn-primary d-flex align-items-center gap-2">
                     <i class="bi bi-plus-lg"></i>
@@ -27,6 +33,20 @@
             @endcan
         </div>
     </div>
+
+    @if ($invalidStudentCodes->isNotEmpty())
+        <div class="alert alert-warning" role="alert">
+            <div class="fw-semibold">พบเลขประจำตัวเดิมที่ไม่ใช่ตัวเลข 5 หลัก {{ $invalidStudentCodes->count() }} รายการ</div>
+            <div class="d-flex flex-wrap gap-2 mt-2">
+                @foreach ($invalidStudentCodes->take(10) as $invalidStudent)
+                    <a href="{{ route('students.show', $invalidStudent) }}" class="alert-link">{{ $invalidStudent->student_code }}</a>
+                @endforeach
+                @if ($invalidStudentCodes->count() > 10)
+                    <span>และอีก {{ $invalidStudentCodes->count() - 10 }} รายการ</span>
+                @endif
+            </div>
+        </div>
+    @endif
 
     <div class="card p-3 mb-3">
         <form method="GET" action="{{ route('students.index') }}" class="row g-2 align-items-end">
@@ -41,16 +61,23 @@
                 </select>
             </div>
             <div class="col-12 col-md-3">
-                <label class="form-label small text-muted">ค้นหา (รหัส/ชื่อ/นามสกุล)</label>
+                <label class="form-label small text-muted">ค้นหา (เลขประจำตัว/ชื่อ/นามสกุล)</label>
                 <input type="text" name="q" value="{{ $filters['q'] ?? '' }}" class="form-control" placeholder="ค้นหา...">
             </div>
             <div class="col-6 col-md-2">
-                <label class="form-label small text-muted">ชั้น</label>
-                <input type="number" name="grade_level" value="{{ $filters['grade_level'] ?? '' }}" class="form-control" min="1" max="6">
+                <label class="form-label small text-muted" for="class_code_filter">รหัสห้อง</label>
+                <input type="text" id="class_code_filter" name="class_code"
+                    value="{{ $filters['class_code'] ?? '' }}" class="form-control"
+                    inputmode="numeric" maxlength="5" placeholder="101">
             </div>
-            <div class="col-6 col-md-2">
-                <label class="form-label small text-muted">ห้อง</label>
-                <input type="number" name="room_number" value="{{ $filters['room_number'] ?? '' }}" class="form-control" min="1" max="99">
+            <div class="col-12 col-md-2">
+                <label class="form-label small text-muted">เพศ</label>
+                <select name="gender" class="form-select">
+                    <option value="">ทั้งหมด</option>
+                    @foreach (\App\Models\Student::ALLOWED_GENDERS as $gender)
+                        <option value="{{ $gender }}" @selected(($filters['gender'] ?? '') === $gender)>{{ \App\Models\Student::genderLabel($gender) }}</option>
+                    @endforeach
+                </select>
             </div>
             <div class="col-12 col-md-2">
                 <label class="form-label small text-muted">สถานะ</label>
@@ -75,8 +102,9 @@
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
                     <tr>
-                        <th><a class="text-decoration-none" href="{{ route('students.index', array_merge($filters, ['academic_year_id' => optional($selectedYear)->id, 'sort' => 'student_code', 'direction' => ($filters['sort'] ?? '') === 'student_code' && ($filters['direction'] ?? '') === 'asc' ? 'desc' : 'asc'])) }}">รหัสนักเรียน</a></th>
+                        <th><a class="text-decoration-none" href="{{ route('students.index', array_merge($filters, ['academic_year_id' => optional($selectedYear)->id, 'sort' => 'student_code', 'direction' => ($filters['sort'] ?? '') === 'student_code' && ($filters['direction'] ?? '') === 'asc' ? 'desc' : 'asc'])) }}">เลขประจำตัวนักเรียน</a></th>
                         <th><a class="text-decoration-none" href="{{ route('students.index', array_merge($filters, ['academic_year_id' => optional($selectedYear)->id, 'sort' => 'name', 'direction' => ($filters['sort'] ?? '') === 'name' && ($filters['direction'] ?? '') === 'asc' ? 'desc' : 'asc'])) }}">ชื่อ-นามสกุล</a></th>
+                        <th>เพศ</th>
                         <th>ชั้น/ห้อง</th>
                         <th><a class="text-decoration-none" href="{{ route('students.index', array_merge($filters, ['academic_year_id' => optional($selectedYear)->id, 'sort' => 'student_number', 'direction' => ($filters['sort'] ?? '') === 'student_number' && ($filters['direction'] ?? '') === 'asc' ? 'desc' : 'asc'])) }}">เลขที่</a></th>
                         <th>สถานะ</th>
@@ -88,6 +116,7 @@
                         <tr>
                             <td>{{ $enrollment->student->student_code }}</td>
                             <td>{{ $enrollment->prefix_snapshot }}{{ $enrollment->first_name_snapshot }} {{ $enrollment->last_name_snapshot }}</td>
+                            <td>{{ \App\Models\Student::genderLabel($enrollment->gender_snapshot) }}</td>
                             <td>{{ $enrollment->classGroup->displayName() }}</td>
                             <td>{{ $enrollment->student_number }}</td>
                             <td><span class="badge text-bg-light border">{{ \App\Models\StudentEnrollment::statusLabel($enrollment->status) }}</span></td>
@@ -99,7 +128,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="text-center text-muted py-4">ไม่พบข้อมูลนักเรียน</td>
+                            <td colspan="7" class="text-center text-muted py-4">ไม่พบข้อมูลนักเรียน</td>
                         </tr>
                     @endforelse
                 </tbody>

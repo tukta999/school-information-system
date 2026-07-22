@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\AcademicYear;
 use App\Models\StudentImportBatch;
+use App\Models\StudentImportRow;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -85,6 +86,30 @@ class StudentImportHistoryControllerTest extends TestCase
         $response->assertDontSee('student-imports/');
     }
 
+    public function test_legacy_batch_uses_original_aggregate_metric_label(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->open()->create();
+        $batch = StudentImportBatch::create([
+            'academic_year_id' => $year->id,
+            'result_metrics_version' => StudentImportBatch::RESULT_METRICS_LEGACY,
+            'original_filename' => 'legacy.csv',
+            'stored_path' => 'student-imports/legacy.csv',
+            'checksum_sha256' => str_repeat('d', 64),
+            'file_size_bytes' => 100,
+            'status' => StudentImportBatch::STATUS_COMPLETED,
+            'uploaded_by' => $admin->id,
+            'new_students' => 2,
+            'updated_enrollments' => 5,
+        ]);
+
+        $response = $this->actingAs($admin)->get(route('students.import-history.show', $batch));
+
+        $response->assertOk()
+            ->assertSee('นักเรียนใหม่ / ทะเบียนที่ประมวลผล')
+            ->assertDontSee('ทะเบียนที่สร้าง / อัปเดต');
+    }
+
     public function test_show_displays_row_level_errors_for_failed_batch(): void
     {
         $admin = $this->userWithRole('admin');
@@ -105,7 +130,7 @@ class StudentImportHistoryControllerTest extends TestCase
             'row_number' => 2,
             'raw_data' => ['student_code' => ''],
             'normalized_data' => null,
-            'status' => \App\Models\StudentImportRow::STATUS_INVALID,
+            'status' => StudentImportRow::STATUS_INVALID,
             'errors' => ['student_code is required.'],
         ]);
 

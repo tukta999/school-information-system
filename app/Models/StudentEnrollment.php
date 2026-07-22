@@ -15,6 +15,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
     'student_number',
     'status',
     'prefix_snapshot',
+    'gender_snapshot',
     'first_name_snapshot',
     'last_name_snapshot',
 ])]
@@ -24,6 +25,8 @@ class StudentEnrollment extends Model
     use HasFactory;
 
     public const STATUS_ENROLLED = 'enrolled';
+
+    public const MAX_STUDENT_NUMBER = 65535;
 
     public const STATUS_GRADUATED = 'graduated';
 
@@ -47,6 +50,7 @@ class StudentEnrollment extends Model
 
     protected $attributes = [
         'status' => self::STATUS_ENROLLED,
+        'gender_snapshot' => Student::GENDER_UNSPECIFIED,
     ];
 
     public static function statusLabel(string $status): string
@@ -96,6 +100,18 @@ class StudentEnrollment extends Model
         static::saving(function (StudentEnrollment $enrollment) {
             if (! in_array($enrollment->status, self::ALLOWED_STATUSES, true)) {
                 throw new \InvalidArgumentException('Invalid status for student enrollment.');
+            }
+
+            if (! in_array($enrollment->gender_snapshot, Student::ALLOWED_GENDERS, true)) {
+                throw new \InvalidArgumentException('Invalid gender snapshot for student enrollment.');
+            }
+
+            if (
+                $enrollment->student_number === null
+                || $enrollment->student_number < 1
+                || $enrollment->student_number > self::MAX_STUDENT_NUMBER
+            ) {
+                throw new \InvalidArgumentException('student_number must be between 1 and '.self::MAX_STUDENT_NUMBER.'.');
             }
 
             $classGroup = $enrollment->class_group_id ? ClassGroup::find($enrollment->class_group_id) : null;

@@ -31,6 +31,7 @@
                     <tr>
                         <th>ผู้ Upload</th>
                         <th>ปีการศึกษา</th>
+                        <th>วิธีนำเข้า</th>
                         <th>ชื่อไฟล์</th>
                         <th>เวลา</th>
                         <th>สถานะ</th>
@@ -43,6 +44,7 @@
                         <tr>
                             <td>{{ $batch->uploadedBy?->name }}</td>
                             <td>พ.ศ. {{ $batch->academicYear?->year_be }}</td>
+                            <td>{{ $batch->importModeLabel() }}</td>
                             <td>{{ $batch->original_filename }}</td>
                             <td>{{ $batch->created_at->format('d/m/Y H:i') }}</td>
                             <td><span class="badge text-bg-light border">{{ $batch->status }}</span></td>
@@ -55,7 +57,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="7" class="text-center text-muted py-4">ไม่พบประวัติการนำเข้า</td>
+                            <td colspan="8" class="text-center text-muted py-4">ไม่พบประวัติการนำเข้า</td>
                         </tr>
                     @endforelse
                 </tbody>

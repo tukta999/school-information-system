@@ -2,6 +2,7 @@
 
 namespace Tests\Unit;
 
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Services\StudentImport\StudentImportRowValidator;
 use PHPUnit\Framework\TestCase;
@@ -14,7 +15,7 @@ class StudentImportRowValidatorTest extends TestCase
     {
         parent::setUp();
 
-        $this->validator = new StudentImportRowValidator();
+        $this->validator = new StudentImportRowValidator;
     }
 
     private function validRow(array $overrides = []): array
@@ -22,6 +23,7 @@ class StudentImportRowValidatorTest extends TestCase
         return array_merge([
             'student_code' => '00123',
             'prefix' => 'เด็กชาย',
+            'gender' => 'ชาย',
             'first_name' => 'สมชาย',
             'last_name' => 'ใจดี',
             'grade_level' => '1',
@@ -38,14 +40,56 @@ class StudentImportRowValidatorTest extends TestCase
         $this->assertEmpty($errors);
     }
 
+    public function test_new_template_class_code_is_normalized(): void
+    {
+        $row = $this->validRow([
+            'class_code' => 'ม.101',
+        ]);
+        unset($row['grade_level'], $row['room_number']);
+
+        $result = $this->validator->validateRows([1 => $row]);
+
+        $this->assertEmpty($result[1]['errors']);
+        $this->assertSame('101', $result[1]['normalized']['class_code']);
+        $this->assertSame(1, $result[1]['normalized']['grade_level']);
+        $this->assertSame(1, $result[1]['normalized']['room_number']);
+    }
+
+    public function test_legacy_grade_and_room_headers_remain_supported(): void
+    {
+        $headers = [
+            'student_code',
+            'prefix',
+            'first_name',
+            'last_name',
+            'grade_level',
+            'room_number',
+            'student_number',
+            'status',
+        ];
+
+        $this->assertEmpty($this->validator->validateHeaders($headers));
+    }
+
+    public function test_invalid_class_code_is_rejected(): void
+    {
+        $row = $this->validRow(['class_code' => 'ม.1/1']);
+        unset($row['grade_level'], $row['room_number']);
+
+        $result = $this->validator->validateRows([1 => $row]);
+
+        $this->assertNotEmpty($result[1]['errors']);
+        $this->assertStringContainsString('class_code', implode(' ', $result[1]['errors']));
+    }
+
     public function test_missing_required_header_fails(): void
     {
-        $headers = array_diff(StudentImportRowValidator::ALLOWED_HEADERS, ['grade_level']);
+        $headers = array_diff(StudentImportRowValidator::ALLOWED_HEADERS, ['class_code', 'grade_level']);
 
         $errors = $this->validator->validateHeaders(array_values($headers));
 
         $this->assertNotEmpty($errors);
-        $this->assertStringContainsString('grade_level', $errors[0]);
+        $this->assertStringContainsString('class_code', implode(' ', $errors));
     }
 
     public function test_unknown_header_fails(): void
@@ -77,6 +121,36 @@ class StudentImportRowValidatorTest extends TestCase
         $this->assertSame('เจริญสุข', $result[1]['normalized']['last_name']);
     }
 
+    public function test_thai_gender_is_normalized(): void
+    {
+        $result = $this->validator->validateRows([1 => $this->validRow([
+            'prefix' => 'เด็กชาย',
+            'gender' => 'หญิง',
+        ])]);
+
+        $this->assertEmpty($result[1]['errors']);
+        $this->assertSame(Student::GENDER_FEMALE, $result[1]['normalized']['gender']);
+    }
+
+    public function test_legacy_row_without_gender_infers_only_from_clear_prefix(): void
+    {
+        $row = $this->validRow(['prefix' => 'เด็กชาย']);
+        unset($row['gender']);
+
+        $result = $this->validator->validateRows([1 => $row]);
+
+        $this->assertEmpty($result[1]['errors']);
+        $this->assertSame(Student::GENDER_MALE, $result[1]['normalized']['gender']);
+    }
+
+    public function test_invalid_gender_is_rejected(): void
+    {
+        $result = $this->validator->validateRows([1 => $this->validRow(['gender' => 'อื่น ๆ'])]);
+
+        $this->assertNotEmpty($result[1]['errors']);
+        $this->assertStringContainsString('gender', implode(' ', $result[1]['errors']));
+    }
+
     public function test_duplicate_student_code_within_file_is_invalid(): void
     {
         $rows = [
@@ -88,7 +162,8 @@ class StudentImportRowValidatorTest extends TestCase
 
         $this->assertEmpty($result[1]['errors']);
         $this->assertNotEmpty($result[2]['errors']);
-        $this->assertStringContainsString('Duplicate student_code', $result[2]['errors'][0]);
+        $this->assertStringContainsString('student_code', $result[2]['errors'][0]);
+        $this->assertStringContainsString('ซ้ำกับแถว 1', $result[2]['errors'][0]);
     }
 
     public function test_empty_student_code_is_invalid(): void
@@ -96,6 +171,15 @@ class StudentImportRowValidatorTest extends TestCase
         $result = $this->validator->validateRows([1 => $this->validRow(['student_code' => ''])]);
 
         $this->assertNotEmpty($result[1]['errors']);
+    }
+
+    public function test_student_code_must_be_exactly_five_numeric_digits(): void
+    {
+        foreach (['1234', '123456', '12A45'] as $studentCode) {
+            $result = $this->validator->validateRows([1 => $this->validRow(['student_code' => $studentCode])]);
+
+            $this->assertNotEmpty($result[1]['errors']);
+        }
     }
 
     public function test_grade_level_out_of_range_is_invalid(): void
@@ -119,12 +203,21 @@ class StudentImportRowValidatorTest extends TestCase
         $this->assertNotEmpty($result[1]['errors']);
     }
 
-    public function test_student_number_optional_and_null_is_valid(): void
+    public function test_student_number_is_required(): void
     {
         $result = $this->validator->validateRows([1 => $this->validRow(['student_number' => ''])]);
 
-        $this->assertEmpty($result[1]['errors']);
-        $this->assertNull($result[1]['normalized']['student_number']);
+        $this->assertNotEmpty($result[1]['errors']);
+        $this->assertStringContainsString('student_number', implode(' ', $result[1]['errors']));
+    }
+
+    public function test_student_number_above_database_limit_is_invalid(): void
+    {
+        $result = $this->validator->validateRows([1 => $this->validRow([
+            'student_number' => (string) (StudentEnrollment::MAX_STUDENT_NUMBER + 1),
+        ])]);
+
+        $this->assertNotEmpty($result[1]['errors']);
     }
 
     public function test_duplicate_student_number_within_same_class_is_invalid(): void

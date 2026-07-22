@@ -36,7 +36,7 @@ class StudentEnrollmentControllerTest extends TestCase
     {
         $admin = $this->userWithRole('admin');
         $student = Student::factory()->create();
-        $newYear = AcademicYear::factory()->open()->create();
+        $newYear = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $newYear->id]);
 
         $response = $this->actingAs($admin)->post(route('students.enrollments.store', $student), [
@@ -51,13 +51,14 @@ class StudentEnrollmentControllerTest extends TestCase
             'student_id' => $student->id,
             'academic_year_id' => $newYear->id,
             'class_group_id' => $classGroup->id,
+            'gender_snapshot' => $student->gender,
         ]);
     }
 
     public function test_cannot_add_enrollment_for_year_that_already_has_one(): void
     {
         $admin = $this->userWithRole('admin');
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
         $enrollment = StudentEnrollment::factory()->create([
             'academic_year_id' => $year->id,
@@ -78,7 +79,7 @@ class StudentEnrollmentControllerTest extends TestCase
     {
         $staff = $this->userWithRole('staff');
         $student = Student::factory()->create();
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
 
         $response = $this->actingAs($staff)->post(route('students.enrollments.store', $student), [
@@ -95,7 +96,7 @@ class StudentEnrollmentControllerTest extends TestCase
     {
         $admin = $this->userWithRole('admin');
         $student = Student::factory()->create();
-        $year = AcademicYear::factory()->closed()->create();
+        $year = AcademicYear::factory()->valid()->closed()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
 
         $response = $this->actingAs($admin)->post(route('students.enrollments.store', $student), [
@@ -105,7 +106,7 @@ class StudentEnrollmentControllerTest extends TestCase
             'status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
 
-        $response->assertForbidden();
+        $response->assertSessionHasErrors('academic_year_id');
     }
 
     public function test_can_add_enrollment_for_closed_year_with_active_window(): void
@@ -113,7 +114,7 @@ class StudentEnrollmentControllerTest extends TestCase
         $admin = $this->userWithRole('admin');
         Personnel::factory()->create(['user_id' => $admin->id]);
         $student = Student::factory()->create();
-        $year = AcademicYear::factory()->closed()->create();
+        $year = AcademicYear::factory()->valid()->closed()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
 
         $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
@@ -131,5 +132,49 @@ class StudentEnrollmentControllerTest extends TestCase
             'student_id' => $student->id,
             'academic_year_id' => $year->id,
         ]);
+    }
+
+    public function test_cannot_add_enrollment_to_inactive_class_group(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $student = Student::factory()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create([
+            'academic_year_id' => $year->id,
+            'is_active' => false,
+        ]);
+
+        $response = $this->actingAs($admin)->post(route('students.enrollments.store', $student), [
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 1,
+            'status' => StudentEnrollment::STATUS_ENROLLED,
+        ]);
+
+        $response->assertSessionHasErrors('class_group_id');
+        $this->assertDatabaseMissing('student_enrollments', ['student_id' => $student->id]);
+    }
+
+    public function test_cannot_add_enrollment_with_occupied_student_number(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $student = Student::factory()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
+        StudentEnrollment::factory()->create([
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 12,
+        ]);
+
+        $response = $this->actingAs($admin)->post(route('students.enrollments.store', $student), [
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 12,
+            'status' => StudentEnrollment::STATUS_ENROLLED,
+        ]);
+
+        $response->assertSessionHasErrors('student_number');
+        $this->assertDatabaseMissing('student_enrollments', ['student_id' => $student->id]);
     }
 }

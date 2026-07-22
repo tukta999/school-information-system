@@ -16,6 +16,7 @@ class StudentImportBatchFactory extends Factory
     {
         return [
             'academic_year_id' => AcademicYear::factory(),
+            'import_mode' => StudentImportBatch::MODE_UPSERT,
             'original_filename' => 'students.xlsx',
             'stored_path' => 'student-imports/'.Str::uuid().'.xlsx',
             'checksum_sha256' => hash('sha256', Str::random(20)),

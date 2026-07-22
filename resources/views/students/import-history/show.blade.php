@@ -23,6 +23,10 @@
                 <div class="fw-semibold">{{ $batch->original_filename }}</div>
             </div>
             <div class="col-12 col-md-3">
+                <div class="text-muted small">วิธีนำเข้า</div>
+                <div class="fw-semibold">{{ $batch->importModeLabel() }}</div>
+            </div>
+            <div class="col-12 col-md-3">
                 <div class="text-muted small">เวลา</div>
                 <div class="fw-semibold">{{ $batch->created_at->format('d/m/Y H:i') }}</div>
             </div>
@@ -34,10 +38,21 @@
                 <div class="text-muted small">แถวถูกต้อง / ผิด</div>
                 <div class="fw-semibold">{{ $batch->valid_rows }} / {{ $batch->invalid_rows }}</div>
             </div>
-            <div class="col-12 col-md-3">
-                <div class="text-muted small">นักเรียนใหม่ / ลงทะเบียนที่อัปเดต</div>
-                <div class="fw-semibold">{{ $batch->new_students }} / {{ $batch->updated_enrollments }}</div>
-            </div>
+            @if ($batch->result_metrics_version >= \App\Models\StudentImportBatch::RESULT_METRICS_DETAILED)
+                <div class="col-12 col-md-3">
+                    <div class="text-muted small">ข้อมูลหลักที่สร้าง / อัปเดต</div>
+                    <div class="fw-semibold">{{ $batch->new_students }} / {{ $batch->updated_students }}</div>
+                </div>
+                <div class="col-12 col-md-3">
+                    <div class="text-muted small">ทะเบียนที่สร้าง / อัปเดต</div>
+                    <div class="fw-semibold">{{ $batch->created_enrollments }} / {{ $batch->updated_enrollments }}</div>
+                </div>
+            @else
+                <div class="col-12 col-md-3">
+                    <div class="text-muted small">นักเรียนใหม่ / ทะเบียนที่ประมวลผล</div>
+                    <div class="fw-semibold">{{ $batch->new_students }} / {{ $batch->updated_enrollments }}</div>
+                </div>
+            @endif
             <div class="col-12 col-md-3">
                 <div class="text-muted small">ห้องเรียนที่สร้างใหม่</div>
                 <div class="fw-semibold">{{ $batch->created_class_groups }}</div>

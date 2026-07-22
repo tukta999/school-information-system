@@ -559,6 +559,118 @@ a:hover { color: var(--clr-primary-hover); }
 .object-fit-cover { object-fit: cover; }
 .transition-fast { transition: all var(--transition); }
 
+/* Dashboard student summary */
+.dashboard-year-filter { width: min(100%, 220px); }
+.dashboard-metric { border-left: 4px solid var(--metric-color); }
+.dashboard-metric[data-tone="total"] { --metric-color: #27866f; --metric-bg: rgba(39,134,111,.13); }
+.dashboard-metric[data-tone="male"] { --metric-color: #2e86ab; --metric-bg: rgba(46,134,171,.13); }
+.dashboard-metric[data-tone="female"] { --metric-color: #d45d79; --metric-bg: rgba(212,93,121,.13); }
+.dashboard-metric[data-tone="unspecified"] { --metric-color: #7a8494; --metric-bg: rgba(122,132,148,.15); }
+.dashboard-metric-icon {
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    border-radius: 50%;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--metric-color);
+    background: var(--metric-bg);
+    font-size: 1.15rem;
+}
+.dashboard-metric-value { font-size: 1.65rem; line-height: 1.2; font-weight: 700; color: var(--clr-text); }
+.dashboard-chart-wrap { position: relative; width: 100%; height: 360px; }
+.dashboard-chart-empty {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+.dashboard-report-card { overflow: hidden; }
+.dashboard-report-table {
+    min-width: 620px;
+    letter-spacing: 0;
+}
+.dashboard-report-table th {
+    text-transform: none;
+    letter-spacing: 0;
+    font-size: .875rem;
+    white-space: nowrap;
+}
+.dashboard-report-table thead th {
+    background: var(--clr-bg);
+    background: color-mix(in srgb, var(--clr-bg) 78%, var(--clr-card));
+    border-bottom-width: 1px;
+    color: var(--clr-muted);
+}
+.dashboard-report-table td {
+    border-color: color-mix(in srgb, var(--clr-border) 72%, transparent);
+    white-space: nowrap;
+}
+.dashboard-report-table .report-room-heading,
+.dashboard-report-table .report-room-cell {
+    min-width: 180px;
+    padding-left: 1.25rem;
+}
+.dashboard-report-table .report-count {
+    min-width: 100px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: 'tnum' 1;
+}
+.dashboard-report-table .report-gender-count { text-align: center; }
+.dashboard-report-table tbody tr:not(.report-grade-total-row) > .report-column-male {
+    background: color-mix(in srgb, #2e86ab 9%, var(--clr-card));
+}
+.dashboard-report-table tbody tr:not(.report-grade-total-row) > .report-column-female {
+    background: color-mix(in srgb, #d45d79 9%, var(--clr-card));
+}
+.dashboard-report-table tbody tr:not(.report-grade-total-row) > .report-column-unspecified {
+    background: color-mix(in srgb, #7a8494 9%, var(--clr-card));
+}
+.dashboard-report-table tbody tr:not(.report-grade-total-row) > .report-column-total {
+    background: color-mix(in srgb, #27866f 10%, var(--clr-card));
+}
+.dashboard-report-table thead .report-column-male {
+    background: color-mix(in srgb, #2e86ab 18%, var(--clr-card));
+    border-top: 3px solid #2e86ab;
+    color: color-mix(in srgb, #2e86ab 78%, var(--clr-text));
+}
+.dashboard-report-table thead .report-column-female {
+    background: color-mix(in srgb, #d45d79 18%, var(--clr-card));
+    border-top: 3px solid #d45d79;
+    color: color-mix(in srgb, #d45d79 76%, var(--clr-text));
+}
+.dashboard-report-table thead .report-column-unspecified {
+    background: color-mix(in srgb, #7a8494 18%, var(--clr-card));
+    border-top: 3px solid #7a8494;
+    color: color-mix(in srgb, #7a8494 72%, var(--clr-text));
+}
+.dashboard-report-table thead .report-column-total {
+    background: color-mix(in srgb, #27866f 18%, var(--clr-card));
+    border-top: 3px solid #27866f;
+    color: color-mix(in srgb, #27866f 78%, var(--clr-text));
+}
+.dashboard-report-table .report-grade-total-row > * {
+    background: color-mix(in srgb, var(--clr-primary) 13%, var(--clr-card));
+    border-top: 2px solid color-mix(in srgb, var(--clr-primary) 42%, var(--clr-border));
+    font-weight: 600;
+}
+.dashboard-report-table tfoot > tr > * {
+    background: color-mix(in srgb, #27866f 17%, var(--clr-card));
+    border-top: 3px solid color-mix(in srgb, #27866f 55%, var(--clr-border));
+    font-weight: 700;
+}
+
+@media (max-width: 575.98px) {
+    .dashboard-year-filter { width: 100%; }
+    .dashboard-metric-icon { width: 38px; height: 38px; flex-basis: 38px; }
+    .dashboard-metric-value { font-size: 1.35rem; }
+    .dashboard-chart-wrap { height: 310px; }
+}
+
 /* Spinner overlay on form submit */
 .btn[disabled] { opacity: .65; cursor: not-allowed; }
 

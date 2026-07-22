@@ -47,12 +47,52 @@ class ClassGroup extends Model
 
     public function displayName(): string
     {
-        return "ม.{$this->grade_level}/{$this->room_number}";
+        return "ม.{$this->class_code}";
+    }
+
+    public static function formatClassCode(int $gradeLevel, int $roomNumber): string
+    {
+        return sprintf('%d%02d', $gradeLevel, $roomNumber);
+    }
+
+    /**
+     * @return array{grade_level: int, room_number: int, class_code: string}|null
+     */
+    public static function parseClassCode(?string $value): ?array
+    {
+        if ($value === null) {
+            return null;
+        }
+
+        $normalized = preg_replace('/\s+/u', '', trim($value));
+        $normalized = preg_replace('/^(?:ม\.|m\.)/iu', '', $normalized ?? '');
+
+        if (! preg_match('/^([1-6])(\d{2})$/', $normalized ?? '', $matches)) {
+            return null;
+        }
+
+        $gradeLevel = (int) $matches[1];
+        $roomNumber = (int) $matches[2];
+
+        if ($roomNumber < self::MIN_ROOM_NUMBER || $roomNumber > self::MAX_ROOM_NUMBER) {
+            return null;
+        }
+
+        return [
+            'grade_level' => $gradeLevel,
+            'room_number' => $roomNumber,
+            'class_code' => self::formatClassCode($gradeLevel, $roomNumber),
+        ];
     }
 
     public function scopeForYear($query, int $academicYearId)
     {
         return $query->where('academic_year_id', $academicYearId);
+    }
+
+    public function scopeActive($query)
+    {
+        return $query->where('is_active', true);
     }
 
     protected static function booted(): void
@@ -74,7 +114,7 @@ class ClassGroup extends Model
                 throw new \InvalidArgumentException('room_number must be between 1 and 99.');
             }
 
-            $classGroup->class_code = sprintf('%d%02d', $classGroup->grade_level, $classGroup->room_number);
+            $classGroup->class_code = self::formatClassCode($classGroup->grade_level, $classGroup->room_number);
         });
     }
 }

@@ -3,6 +3,7 @@
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AwardPersonnelSearchController;
 use App\Http\Controllers\ClassGroupController;
+use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HistoricalEntryWindowController;
 use App\Http\Controllers\SchoolAwardController;
 use App\Http\Controllers\SchoolController;
@@ -11,6 +12,8 @@ use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentEnrollmentController;
 use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\StudentImportHistoryController;
+use App\Http\Controllers\StudentPromotionController;
+use App\Http\Controllers\StudentReportController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -19,13 +22,12 @@ Route::get('/', function () {
         : redirect()->route('login');
 });
 
-Route::get('/dashboard', function () {
-    return view('dashboard');
-})->middleware('auth')->name('dashboard');
+Route::get('/dashboard', DashboardController::class)->middleware('auth')->name('dashboard');
 
 Route::middleware('auth')->prefix('students')->name('students.')->group(function () {
     Route::get('/', [StudentController::class, 'index'])->middleware('can:students.view')->name('index');
     Route::get('/export', [StudentController::class, 'export'])->middleware('can:students.export')->name('export');
+    Route::get('/reports/summary.xlsx', [StudentReportController::class, 'export'])->middleware('can:students.export')->name('reports.summary.export');
     Route::get('/create', [StudentController::class, 'create'])->middleware('can:students.manage')->name('create');
     Route::post('/', [StudentController::class, 'store'])->middleware('can:students.manage')->name('store');
 
@@ -46,6 +48,11 @@ Route::middleware('auth')->prefix('students')->name('students.')->group(function
     Route::prefix('class-groups')->name('class-groups.')->middleware('can:students.manage')->group(function () {
         Route::get('/', [ClassGroupController::class, 'index'])->name('index');
         Route::post('/', [ClassGroupController::class, 'store'])->name('store');
+    });
+
+    Route::prefix('promotions')->name('promotions.')->middleware('can:students.promote')->group(function () {
+        Route::get('/', [StudentPromotionController::class, 'create'])->name('create');
+        Route::post('/workbook', [StudentPromotionController::class, 'workbook'])->name('workbook');
     });
 
     Route::get('/{student}', [StudentController::class, 'show'])->middleware('can:students.view')->name('show');

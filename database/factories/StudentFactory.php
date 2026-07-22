@@ -11,9 +11,14 @@ class StudentFactory extends Factory
 
     public function definition(): array
     {
+        $gender = fake()->randomElement([Student::GENDER_MALE, Student::GENDER_FEMALE]);
+
         return [
-            'student_code' => fake()->unique()->numerify('#########'),
-            'prefix' => fake()->randomElement(['เด็กชาย', 'เด็กหญิง', 'นาย', 'นางสาว']),
+            'student_code' => fake()->unique()->numerify('#####'),
+            'prefix' => $gender === Student::GENDER_MALE
+                ? fake()->randomElement(['เด็กชาย', 'นาย'])
+                : fake()->randomElement(['เด็กหญิง', 'นางสาว']),
+            'gender' => $gender,
             'first_name' => fake()->firstName(),
             'last_name' => fake()->lastName(),
             'status' => Student::STATUS_ACTIVE,

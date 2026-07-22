@@ -25,6 +25,28 @@ class ClassGroupTest extends TestCase
         $this->assertEquals('101', $classGroup->class_code);
     }
 
+    public function test_parse_class_code_accepts_canonical_and_display_formats(): void
+    {
+        $this->assertSame([
+            'grade_level' => 1,
+            'room_number' => 1,
+            'class_code' => '101',
+        ], ClassGroup::parseClassCode('101'));
+
+        $this->assertSame([
+            'grade_level' => 6,
+            'room_number' => 10,
+            'class_code' => '610',
+        ], ClassGroup::parseClassCode('ม.610'));
+    }
+
+    public function test_parse_class_code_rejects_ambiguous_or_out_of_range_values(): void
+    {
+        foreach (['11', '100', '701', 'ม.1/1', 'ABC'] as $value) {
+            $this->assertNull(ClassGroup::parseClassCode($value));
+        }
+    }
+
     public function test_class_code_205_for_grade_2_room_5(): void
     {
         $year = AcademicYear::factory()->create();
@@ -127,7 +149,7 @@ class ClassGroupTest extends TestCase
             'room_number' => 5,
         ]);
 
-        $this->assertEquals('ม.2/5', $classGroup->displayName());
+        $this->assertEquals('ม.205', $classGroup->displayName());
     }
 
     public function test_unique_grade_and_room_per_year(): void

@@ -2,6 +2,8 @@
 
 namespace App\Services\StudentImport;
 
+use App\Models\ClassGroup;
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 
 class StudentImportRowValidator
@@ -11,18 +13,35 @@ class StudentImportRowValidator
         'prefix',
         'first_name',
         'last_name',
-        'grade_level',
-        'room_number',
+        'class_code',
+        'student_number',
     ];
 
     public const OPTIONAL_HEADERS = [
+        'gender',
+        'status',
+    ];
+
+    public const TEMPLATE_HEADERS = [
+        'student_code',
+        'prefix',
+        'gender',
+        'first_name',
+        'last_name',
+        'class_code',
         'student_number',
         'status',
+    ];
+
+    public const LEGACY_CLASS_HEADERS = [
+        'grade_level',
+        'room_number',
     ];
 
     public const ALLOWED_HEADERS = [
         ...self::REQUIRED_HEADERS,
         ...self::OPTIONAL_HEADERS,
+        ...self::LEGACY_CLASS_HEADERS,
     ];
 
     public const MIN_GRADE_LEVEL = 1;
@@ -40,14 +59,22 @@ class StudentImportRowValidator
     {
         $errors = [];
 
-        $missing = array_diff(self::REQUIRED_HEADERS, $headers);
+        $requiredIdentityHeaders = array_values(array_diff(self::REQUIRED_HEADERS, ['class_code']));
+        $missing = array_diff($requiredIdentityHeaders, $headers);
         if (! empty($missing)) {
-            $errors[] = 'Missing required column(s): '.implode(', ', $missing);
+            $errors[] = 'ไฟล์ไม่มีคอลัมน์ที่จำเป็น: '.implode(', ', $missing);
+        }
+
+        $hasClassCode = in_array('class_code', $headers, true);
+        $hasLegacyClassColumns = empty(array_diff(self::LEGACY_CLASS_HEADERS, $headers));
+
+        if (! $hasClassCode && ! $hasLegacyClassColumns) {
+            $errors[] = 'ไฟล์ต้องมีคอลัมน์ class_code หรือมี grade_level และ room_number ครบทั้งสองคอลัมน์';
         }
 
         $unknown = array_diff($headers, self::ALLOWED_HEADERS);
         if (! empty($unknown)) {
-            $errors[] = 'Unknown column(s): '.implode(', ', $unknown);
+            $errors[] = 'พบคอลัมน์ที่ระบบไม่รองรับ: '.implode(', ', $unknown);
         }
 
         return $errors;
@@ -74,60 +101,85 @@ class StudentImportRowValidator
             $firstName = $normalized['first_name'];
             $lastName = $normalized['last_name'];
             $prefix = $normalized['prefix'];
+            $gender = $normalized['gender'];
             $gradeLevel = $normalized['grade_level'];
             $roomNumber = $normalized['room_number'];
             $studentNumber = $normalized['student_number'];
             $status = $normalized['status'];
 
             if ($studentCode === null || $studentCode === '') {
-                $errors[] = 'student_code is required.';
+                $errors[] = 'กรุณากรอก student_code';
+            } elseif (! preg_match('/^\d{5}$/', $studentCode)) {
+                $errors[] = 'student_code ต้องเป็นตัวเลข 5 หลัก';
             } else {
                 if (isset($seenCodes[$studentCode])) {
-                    $errors[] = "Duplicate student_code '{$studentCode}' within file (also on row {$seenCodes[$studentCode]}).";
+                    $errors[] = "student_code '{$studentCode}' ซ้ำกับแถว {$seenCodes[$studentCode]}";
                 } else {
                     $seenCodes[$studentCode] = $rowNumber;
                 }
             }
 
             if ($prefix === null || $prefix === '') {
-                $errors[] = 'prefix is required.';
+                $errors[] = 'กรุณากรอก prefix';
+            } elseif (mb_strlen($prefix) > 50) {
+                $errors[] = 'prefix ต้องไม่เกิน 50 ตัวอักษร';
+            }
+
+            if (! in_array($gender, Student::ALLOWED_GENDERS, true)) {
+                $errors[] = 'gender ต้องเป็นค่า male, female, unspecified, ชาย, หญิง หรือ ไม่ระบุ';
             }
 
             if ($firstName === null || $firstName === '') {
-                $errors[] = 'first_name is required.';
+                $errors[] = 'กรุณากรอก first_name';
+            } elseif (mb_strlen($firstName) > 255) {
+                $errors[] = 'first_name ต้องไม่เกิน 255 ตัวอักษร';
             }
 
             if ($lastName === null || $lastName === '') {
-                $errors[] = 'last_name is required.';
+                $errors[] = 'กรุณากรอก last_name';
+            } elseif (mb_strlen($lastName) > 255) {
+                $errors[] = 'last_name ต้องไม่เกิน 255 ตัวอักษร';
             }
 
-            if ($gradeLevel === null) {
-                $errors[] = 'grade_level is required.';
-            } elseif ($gradeLevel < self::MIN_GRADE_LEVEL || $gradeLevel > self::MAX_GRADE_LEVEL) {
-                $errors[] = 'grade_level must be between 1 and 6.';
+            if ($normalized['has_class_code_column']) {
+                if ($normalized['class_code_raw'] === null || $normalized['class_code_raw'] === '') {
+                    $errors[] = 'กรุณากรอก class_code';
+                } elseif ($normalized['class_code'] === null) {
+                    $errors[] = 'class_code ต้องเป็นรูปแบบ 101 หรือ ม.101';
+                }
+            } else {
+                if ($gradeLevel === null) {
+                    $errors[] = 'กรุณากรอก grade_level';
+                } elseif ($gradeLevel < self::MIN_GRADE_LEVEL || $gradeLevel > self::MAX_GRADE_LEVEL) {
+                    $errors[] = 'grade_level ต้องอยู่ระหว่าง 1 ถึง 6';
+                }
+
+                if ($roomNumber === null) {
+                    $errors[] = 'กรุณากรอก room_number';
+                } elseif ($roomNumber < self::MIN_ROOM_NUMBER || $roomNumber > self::MAX_ROOM_NUMBER) {
+                    $errors[] = 'room_number ต้องอยู่ระหว่าง 1 ถึง 99';
+                }
             }
 
-            if ($roomNumber === null) {
-                $errors[] = 'room_number is required.';
-            } elseif ($roomNumber < self::MIN_ROOM_NUMBER || $roomNumber > self::MAX_ROOM_NUMBER) {
-                $errors[] = 'room_number must be between 1 and 99.';
-            }
-
-            if ($normalized['student_number_raw'] !== null && $studentNumber === null) {
-                $errors[] = 'student_number must be a positive integer.';
+            if ($normalized['student_number_raw'] === null || $normalized['student_number_raw'] === '') {
+                $errors[] = 'กรุณากรอก student_number';
+            } elseif ($studentNumber === null) {
+                $errors[] = 'student_number ต้องเป็นจำนวนเต็มบวก';
             } elseif ($studentNumber !== null && $studentNumber <= 0) {
-                $errors[] = 'student_number must be greater than 0.';
+                $errors[] = 'student_number ต้องไม่น้อยกว่า 1';
+            } elseif ($studentNumber !== null && $studentNumber > StudentEnrollment::MAX_STUDENT_NUMBER) {
+                $errors[] = 'student_number มีค่ามากเกินกว่าที่ระบบรองรับ';
             } elseif ($studentNumber !== null && $gradeLevel !== null && $roomNumber !== null) {
                 $classKey = "{$gradeLevel}-{$roomNumber}-{$studentNumber}";
                 if (isset($seenNumbersByClass[$classKey])) {
-                    $errors[] = "Duplicate student_number '{$studentNumber}' within the same class (also on row {$seenNumbersByClass[$classKey]}).";
+                    $errors[] = "student_number '{$studentNumber}' ซ้ำในห้องเดียวกันกับแถว {$seenNumbersByClass[$classKey]}";
                 } else {
                     $seenNumbersByClass[$classKey] = $rowNumber;
                 }
             }
 
             if (! in_array($status, StudentEnrollment::ALLOWED_STATUSES, true)) {
-                $errors[] = "status must be one of: ".implode(', ', StudentEnrollment::ALLOWED_STATUSES).'.';
+                $errors[] = 'status ต้องเป็นค่าใดค่าหนึ่ง: '.implode(', ', StudentEnrollment::ALLOWED_STATUSES);
             }
 
             $result[$rowNumber] = [
@@ -148,18 +200,30 @@ class StudentImportRowValidator
         $trim = fn ($value) => $value === null ? null : trim((string) $value);
 
         $studentCode = $trim($row['student_code'] ?? null);
+        $hasClassCodeColumn = array_key_exists('class_code', $row);
+        $classCodeRaw = $trim($row['class_code'] ?? null);
+        $parsedClassCode = ClassGroup::parseClassCode($classCodeRaw);
         $gradeLevelRaw = $trim($row['grade_level'] ?? null);
         $roomNumberRaw = $trim($row['room_number'] ?? null);
         $studentNumberRaw = $trim($row['student_number'] ?? null);
+        $prefix = $trim($row['prefix'] ?? null);
+        $genderRaw = $trim($row['gender'] ?? null);
         $statusRaw = $trim($row['status'] ?? null);
+
+        $gradeLevel = $parsedClassCode['grade_level'] ?? $this->toInt($gradeLevelRaw);
+        $roomNumber = $parsedClassCode['room_number'] ?? $this->toInt($roomNumberRaw);
 
         return [
             'student_code' => $studentCode,
-            'prefix' => $trim($row['prefix'] ?? null),
+            'prefix' => $prefix,
+            'gender' => $this->normalizeGender($genderRaw, $prefix),
             'first_name' => $trim($row['first_name'] ?? null),
             'last_name' => $trim($row['last_name'] ?? null),
-            'grade_level' => $this->toInt($gradeLevelRaw),
-            'room_number' => $this->toInt($roomNumberRaw),
+            'class_code' => $parsedClassCode['class_code'] ?? null,
+            'class_code_raw' => $classCodeRaw,
+            'has_class_code_column' => $hasClassCodeColumn,
+            'grade_level' => $gradeLevel,
+            'room_number' => $roomNumber,
             'student_number' => $this->toInt($studentNumberRaw),
             'student_number_raw' => ($studentNumberRaw === null || $studentNumberRaw === '') ? null : $studentNumberRaw,
             'status' => ($statusRaw === null || $statusRaw === '') ? StudentEnrollment::STATUS_ENROLLED : $statusRaw,
@@ -173,5 +237,19 @@ class StudentImportRowValidator
         }
 
         return (int) $value;
+    }
+
+    private function normalizeGender(?string $value, ?string $prefix): ?string
+    {
+        if ($value === null || $value === '') {
+            return Student::genderFromPrefix($prefix);
+        }
+
+        return match (mb_strtolower(trim($value))) {
+            Student::GENDER_MALE, 'm', 'ชาย' => Student::GENDER_MALE,
+            Student::GENDER_FEMALE, 'f', 'หญิง' => Student::GENDER_FEMALE,
+            Student::GENDER_UNSPECIFIED, 'unknown', 'u', 'ไม่ระบุ', 'ไม่ทราบ' => Student::GENDER_UNSPECIFIED,
+            default => null,
+        };
     }
 }

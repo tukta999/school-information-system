@@ -1,9 +1,11 @@
+import { Modal } from 'bootstrap';
+
 function csrfToken() {
     return document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') || '';
 }
 
 function classGroupOptionLabel(item) {
-    return `${item.display_name} (${item.class_code})`;
+    return item.display_name;
 }
 
 class ClassGroupPicker {
@@ -16,8 +18,8 @@ class ClassGroupPicker {
         this.modalEl = document.querySelector(root.dataset.modalTarget);
         this.submitButton = this.modalEl?.querySelector('[data-create-submit]');
         this.errorEl = this.modalEl?.querySelector('[data-create-error]');
-        this.gradeLevelEl = this.modalEl?.querySelector('[data-new-grade-level]');
-        this.roomNumberEl = this.modalEl?.querySelector('[data-new-room-number]');
+        this.classCodeEl = this.modalEl?.querySelector('[data-new-class-code]');
+        this.reloadSequence = 0;
 
         this.yearInput?.addEventListener('change', () => this.reload());
 
@@ -36,6 +38,7 @@ class ClassGroupPicker {
 
         const academicYearId = this.yearInput ? this.yearInput.value : '';
         const previousValue = this.select.value;
+        const sequence = ++this.reloadSequence;
 
         if (!academicYearId) {
             this.select.innerHTML = '<option value="">-- เลือกห้องเรียน --</option>';
@@ -43,25 +46,41 @@ class ClassGroupPicker {
         }
 
         const params = new URLSearchParams({ academic_year_id: academicYearId });
-        const response = await fetch(`${this.listUrl}?${params.toString()}`, {
-            headers: { Accept: 'application/json' },
-        });
+        this.select.disabled = true;
 
-        if (!response.ok) {
-            return;
+        try {
+            const response = await fetch(`${this.listUrl}?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+            });
+
+            if (sequence !== this.reloadSequence) {
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error('Unable to load class groups.');
+            }
+
+            const data = await response.json();
+            const desiredValue = selectClassGroupId !== null ? String(selectClassGroupId) : previousValue;
+
+            this.select.innerHTML = '<option value="">-- เลือกห้องเรียน --</option>';
+            (data.data || []).forEach((item) => {
+                const option = document.createElement('option');
+                option.value = String(item.id);
+                option.textContent = classGroupOptionLabel(item);
+                option.selected = option.value === desiredValue;
+                this.select.appendChild(option);
+            });
+        } catch {
+            if (sequence === this.reloadSequence) {
+                this.select.innerHTML = '<option value="">ไม่สามารถโหลดห้องเรียนได้</option>';
+            }
+        } finally {
+            if (sequence === this.reloadSequence) {
+                this.select.disabled = false;
+            }
         }
-
-        const data = await response.json();
-        const desiredValue = selectClassGroupId !== null ? String(selectClassGroupId) : previousValue;
-
-        this.select.innerHTML = '<option value="">-- เลือกห้องเรียน --</option>';
-        (data.data || []).forEach((item) => {
-            const option = document.createElement('option');
-            option.value = String(item.id);
-            option.textContent = classGroupOptionLabel(item);
-            option.selected = option.value === desiredValue;
-            this.select.appendChild(option);
-        });
     }
 
     async createClassGroup() {
@@ -72,42 +91,52 @@ class ClassGroupPicker {
             return;
         }
 
-        const response = await fetch(this.createUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                Accept: 'application/json',
-                'X-CSRF-TOKEN': csrfToken(),
-            },
-            body: JSON.stringify({
-                academic_year_id: academicYearId,
-                grade_level: this.gradeLevelEl?.value,
-                room_number: this.roomNumberEl?.value,
-            }),
-        });
+        this.clearError();
+        this.submitButton.disabled = true;
+        this.submitButton.setAttribute('aria-busy', 'true');
 
-        if (response.status === 201) {
-            const data = await response.json();
-            await this.reload(data.data.id);
-            bootstrap.Modal.getOrCreateInstance(this.modalEl).hide();
-            this.resetFields();
-            return;
+        try {
+            const response = await fetch(this.createUrl, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken(),
+                },
+                body: JSON.stringify({
+                    academic_year_id: academicYearId,
+                    class_code: this.classCodeEl?.value,
+                }),
+            });
+
+            if (response.status === 201) {
+                const data = await response.json();
+                await this.reload(data.data.id);
+                Modal.getOrCreateInstance(this.modalEl).hide();
+                this.resetFields();
+                return;
+            }
+
+            if (response.status === 422) {
+                const data = await response.json();
+                const firstError = Object.values(data.errors || {})[0]?.[0];
+                this.showError(firstError || 'ข้อมูลไม่ถูกต้อง');
+                return;
+            }
+
+            if (response.status === 403) {
+                const data = await response.json().catch(() => null);
+                this.showError(data?.message || 'ไม่มีสิทธิ์ หรือไม่สามารถสร้างห้องเรียนในปีการศึกษานี้ได้ในขณะนี้');
+                return;
+            }
+
+            this.showError('เกิดข้อผิดพลาด ไม่สามารถสร้างห้องเรียนได้');
+        } catch {
+            this.showError('ไม่สามารถเชื่อมต่อเพื่อสร้างห้องเรียนได้ กรุณาลองใหม่');
+        } finally {
+            this.submitButton.disabled = false;
+            this.submitButton.removeAttribute('aria-busy');
         }
-
-        if (response.status === 422) {
-            const data = await response.json();
-            const firstError = Object.values(data.errors || {})[0]?.[0];
-            this.showError(firstError || 'ข้อมูลไม่ถูกต้อง');
-            return;
-        }
-
-        if (response.status === 403) {
-            const data = await response.json().catch(() => null);
-            this.showError(data?.message || 'ไม่มีสิทธิ์ หรือไม่สามารถสร้างห้องเรียนในปีการศึกษานี้ได้ในขณะนี้');
-            return;
-        }
-
-        this.showError('เกิดข้อผิดพลาด ไม่สามารถสร้างห้องเรียนได้');
     }
 
     showError(message) {
@@ -127,11 +156,8 @@ class ClassGroupPicker {
     }
 
     resetFields() {
-        if (this.gradeLevelEl) {
-            this.gradeLevelEl.selectedIndex = 0;
-        }
-        if (this.roomNumberEl) {
-            this.roomNumberEl.value = '';
+        if (this.classCodeEl) {
+            this.classCodeEl.value = '';
         }
     }
 }

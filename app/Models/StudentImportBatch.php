@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 
 #[Fillable([
     'academic_year_id',
+    'import_mode',
+    'result_metrics_version',
     'original_filename',
     'stored_path',
     'checksum_sha256',
@@ -20,6 +22,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'valid_rows',
     'invalid_rows',
     'new_students',
+    'updated_students',
+    'created_enrollments',
     'updated_enrollments',
     'created_class_groups',
     'uploaded_by',
@@ -46,6 +50,28 @@ class StudentImportBatch extends Model
 
     public const STATUS_CANCELLED = 'cancelled';
 
+    public const MODE_CREATE_ONLY = 'create_only';
+
+    public const MODE_UPDATE_ONLY = 'update_only';
+
+    public const MODE_UPSERT = 'upsert';
+
+    public const ALLOWED_IMPORT_MODES = [
+        self::MODE_CREATE_ONLY,
+        self::MODE_UPDATE_ONLY,
+        self::MODE_UPSERT,
+    ];
+
+    public const IMPORT_MODE_LABELS = [
+        self::MODE_CREATE_ONLY => 'เพิ่มใหม่เท่านั้น',
+        self::MODE_UPDATE_ONLY => 'อัปเดตทะเบียนเดิมเท่านั้น',
+        self::MODE_UPSERT => 'เพิ่มใหม่หรืออัปเดตทะเบียนเดิม',
+    ];
+
+    public const RESULT_METRICS_LEGACY = 1;
+
+    public const RESULT_METRICS_DETAILED = 2;
+
     public const ALLOWED_STATUSES = [
         self::STATUS_UPLOADED,
         self::STATUS_VALIDATING,
@@ -57,11 +83,15 @@ class StudentImportBatch extends Model
     ];
 
     protected $attributes = [
+        'import_mode' => self::MODE_UPSERT,
+        'result_metrics_version' => self::RESULT_METRICS_DETAILED,
         'status' => self::STATUS_UPLOADED,
         'total_rows' => 0,
         'valid_rows' => 0,
         'invalid_rows' => 0,
         'new_students' => 0,
+        'updated_students' => 0,
+        'created_enrollments' => 0,
         'updated_enrollments' => 0,
         'created_class_groups' => 0,
     ];
@@ -70,10 +100,13 @@ class StudentImportBatch extends Model
     {
         return [
             'file_size_bytes' => 'integer',
+            'result_metrics_version' => 'integer',
             'total_rows' => 'integer',
             'valid_rows' => 'integer',
             'invalid_rows' => 'integer',
             'new_students' => 'integer',
+            'updated_students' => 'integer',
+            'created_enrollments' => 'integer',
             'updated_enrollments' => 'integer',
             'created_class_groups' => 'integer',
             'confirmed_at' => 'datetime',
@@ -96,11 +129,20 @@ class StudentImportBatch extends Model
         return $this->hasMany(StudentImportRow::class);
     }
 
+    public function importModeLabel(): string
+    {
+        return self::IMPORT_MODE_LABELS[$this->import_mode] ?? $this->import_mode;
+    }
+
     protected static function booted(): void
     {
         static::saving(function (StudentImportBatch $batch) {
             if (! in_array($batch->status, self::ALLOWED_STATUSES, true)) {
                 throw new \InvalidArgumentException('Invalid status for student import batch.');
+            }
+
+            if (! in_array($batch->import_mode, self::ALLOWED_IMPORT_MODES, true)) {
+                throw new \InvalidArgumentException('Invalid import mode for student import batch.');
             }
         });
     }

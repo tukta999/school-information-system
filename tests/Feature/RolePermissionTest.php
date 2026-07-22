@@ -77,7 +77,8 @@ class RolePermissionTest extends TestCase
 
         $this->assertDatabaseHas('permissions', ['name' => 'academic-years.manage']);
         $this->assertDatabaseHas('permissions', ['name' => 'historical-entry-windows.manage']);
-        $this->assertEquals(36, Permission::count());
+        $this->assertDatabaseHas('permissions', ['name' => 'students.promote']);
+        $this->assertEquals(37, Permission::count());
     }
 
     public function test_staff_has_correct_permissions(): void
@@ -164,6 +165,7 @@ class RolePermissionTest extends TestCase
         $this->assertFalse($admin->hasPermissionTo('roles.manage'));
         $this->assertFalse($admin->hasPermissionTo('academic-years.manage'));
         $this->assertFalse($admin->hasPermissionTo('historical-entry-windows.manage'));
+        $this->assertFalse($admin->hasPermissionTo('students.promote'));
 
         $this->assertEquals(33, $admin->permissions->count());
     }
@@ -192,6 +194,7 @@ class RolePermissionTest extends TestCase
         $this->assertTrue($user->can('approvals.approve'));
         $this->assertTrue($user->can('academic-years.manage'));
         $this->assertTrue($user->can('historical-entry-windows.manage'));
+        $this->assertTrue($user->can('students.promote'));
 
         // ทดสอบ permission ที่ไม่มีอยู่จริง - super_admin ควรผ่านได้ทั้งหมด
         $this->assertTrue($user->can('any.permission'));
@@ -242,7 +245,7 @@ class RolePermissionTest extends TestCase
 
         // ตรวจสอบว่าไม่มีข้อมูลซ้ำ
         $this->assertEquals(4, Role::count());
-        $this->assertEquals(36, Permission::count());
+        $this->assertEquals(37, Permission::count());
 
         // ตรวจสอบว่าสิทธิ์ยังคงถูกต้อง
         $staff = Role::findByName('staff');

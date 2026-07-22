@@ -10,6 +10,7 @@ use App\Models\StudentEnrollment;
 use App\Models\StudentImportBatch;
 use App\Models\User;
 use App\Services\StudentImportService;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -25,7 +26,7 @@ class StudentImportServiceTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
 
         $this->service = app(StudentImportService::class);
         Storage::fake('local');
@@ -57,7 +58,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_upload_stores_file_privately_with_uuid_name(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -73,7 +74,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_upload_rejects_xlsm_extension(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = UploadedFile::fake()->create('macro.xlsm', 100, 'application/vnd.ms-excel.sheet.macroEnabled.12');
@@ -85,7 +86,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_upload_rejects_exe_file(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = UploadedFile::fake()->create('malware.exe', 100, 'application/x-msdownload');
@@ -97,7 +98,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_upload_rejects_php_file_disguised_as_csv_extension(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $path = tempnam(sys_get_temp_dir(), 'phptest');
@@ -114,7 +115,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_upload_rejects_file_over_10mb(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = UploadedFile::fake()->create('big.csv', 10241, 'text/csv');
@@ -126,7 +127,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_missing_required_header_marks_batch_failed(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $content = "student_code,prefix,first_name,last_name\n00001,เด็กชาย,สมชาย,ใจดี\n";
@@ -139,7 +140,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_duplicate_student_code_in_file_marked_invalid(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -155,7 +156,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_invalid_grade_room_status_marked_invalid(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -172,7 +173,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_thai_utf8_names_survive_roundtrip(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -188,7 +189,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_preview_does_not_write_students_or_enrollments(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -205,7 +206,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_preview_flags_new_class_groups(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -222,7 +223,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_preview_flags_name_conflict_with_existing_master(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         Student::factory()->create([
@@ -244,7 +245,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_confirm_import_creates_student_and_enrollment_in_transaction(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -259,9 +260,26 @@ class StudentImportServiceTest extends TestCase
         $this->assertEquals(StudentImportBatch::STATUS_COMPLETED, $batch->fresh()->status);
     }
 
+    public function test_import_uses_explicit_gender_for_master_and_yearly_snapshot(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        $content = "student_code,prefix,gender,first_name,last_name,class_code,student_number,status\n".
+            "00001,เด็กชาย,หญิง,สมใจ,ใจดี,101,1,enrolled\n";
+
+        $batch = $this->service->uploadAndValidate($this->fakeCsvUpload($content), $year->id, $admin);
+        $this->service->confirmImport($batch, $admin, ['confirm_new_class_groups' => true]);
+
+        $student = Student::byCode('00001')->firstOrFail();
+        $enrollment = $student->enrollments()->where('academic_year_id', $year->id)->firstOrFail();
+
+        $this->assertSame(Student::GENDER_FEMALE, $student->gender);
+        $this->assertSame(Student::GENDER_FEMALE, $enrollment->gender_snapshot);
+    }
+
     public function test_confirm_import_requires_confirmation_before_creating_class_group(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -277,7 +295,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_reimport_is_idempotent_and_does_not_duplicate_student(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
         ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
 
@@ -297,9 +315,140 @@ class StudentImportServiceTest extends TestCase
         $this->assertEquals(1, StudentEnrollment::count());
     }
 
+    public function test_create_only_mode_blocks_an_existing_enrollment(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
+        $student = Student::factory()->create(['student_code' => '00001']);
+        $enrollment = StudentEnrollment::factory()->create([
+            'student_id' => $student->id,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 1,
+        ]);
+
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'ชื่อใหม่', 'นามสกุลใหม่', '1', '1', '2', 'enrolled'],
+        ]));
+        $batch = $this->service->uploadAndValidate(
+            $file,
+            $year->id,
+            $admin,
+            StudentImportBatch::MODE_CREATE_ONLY,
+        );
+
+        $preview = $this->service->preview($batch);
+        $this->assertCount(1, $preview['mode_conflicts']);
+        $this->assertSame(0, $preview['enrollments_to_create']);
+        $this->assertSame(1, $preview['enrollments_to_update']);
+
+        try {
+            $this->service->confirmImport($batch, $admin);
+            $this->fail('Expected create-only mode to reject an existing enrollment.');
+        } catch (\InvalidArgumentException) {
+            $this->assertSame(StudentImportBatch::STATUS_READY, $batch->fresh()->status);
+            $this->assertSame(1, $enrollment->fresh()->student_number);
+        }
+    }
+
+    public function test_create_only_mode_can_add_an_enrollment_for_existing_master(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
+        Student::factory()->create(['student_code' => '00001']);
+
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'ชื่อรายปี', 'นามสกุลรายปี', '1', '1', '1', 'enrolled'],
+        ]));
+        $batch = $this->service->uploadAndValidate(
+            $file,
+            $year->id,
+            $admin,
+            StudentImportBatch::MODE_CREATE_ONLY,
+        );
+        $this->service->confirmImport($batch, $admin);
+
+        $batch->refresh();
+        $this->assertSame(0, $batch->new_students);
+        $this->assertSame(1, $batch->created_enrollments);
+        $this->assertSame(0, $batch->updated_enrollments);
+        $this->assertDatabaseHas('student_enrollments', [
+            'academic_year_id' => $year->id,
+            'first_name_snapshot' => 'ชื่อรายปี',
+        ]);
+    }
+
+    public function test_update_only_mode_updates_existing_enrollment_without_creating_records(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        $oldClassGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
+        $newClassGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 2, 'room_number' => 1]);
+        $student = Student::factory()->create(['student_code' => '00001']);
+        $enrollment = StudentEnrollment::factory()->create([
+            'student_id' => $student->id,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $oldClassGroup->id,
+            'student_number' => 1,
+        ]);
+
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'ชื่อปรับปรุง', 'นามสกุลปรับปรุง', '2', '1', '7', 'enrolled'],
+        ]));
+        $batch = $this->service->uploadAndValidate(
+            $file,
+            $year->id,
+            $admin,
+            StudentImportBatch::MODE_UPDATE_ONLY,
+        );
+
+        $preview = $this->service->preview($batch);
+        $this->assertEmpty($preview['mode_conflicts']);
+        $this->assertSame(0, $preview['enrollments_to_create']);
+        $this->assertSame(1, $preview['enrollments_to_update']);
+
+        $this->service->confirmImport($batch, $admin);
+
+        $enrollment->refresh();
+        $this->assertSame($newClassGroup->id, $enrollment->class_group_id);
+        $this->assertSame(7, $enrollment->student_number);
+        $this->assertSame('ชื่อปรับปรุง', $enrollment->first_name_snapshot);
+        $this->assertSame(0, $batch->fresh()->created_enrollments);
+        $this->assertSame(1, $batch->fresh()->updated_enrollments);
+    }
+
+    public function test_update_only_mode_blocks_student_without_year_enrollment(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
+
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'นักเรียน', 'คนใหม่', '1', '1', '1', 'enrolled'],
+        ]));
+        $batch = $this->service->uploadAndValidate(
+            $file,
+            $year->id,
+            $admin,
+            StudentImportBatch::MODE_UPDATE_ONLY,
+        );
+
+        $this->assertCount(1, $this->service->preview($batch)['mode_conflicts']);
+
+        try {
+            $this->service->confirmImport($batch, $admin);
+            $this->fail('Expected update-only mode to reject a missing enrollment.');
+        } catch (\InvalidArgumentException) {
+            $this->assertDatabaseMissing('students', ['student_code' => '00001']);
+            $this->assertSame(StudentImportBatch::STATUS_READY, $batch->fresh()->status);
+        }
+    }
+
     public function test_historical_import_does_not_overwrite_master_by_default(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
         ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
 
@@ -327,7 +476,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_overwrite_master_resolution_updates_student_master(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
         ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
 
@@ -353,7 +502,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_class_group_created_only_after_admin_confirms(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -374,7 +523,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_cleanup_deletes_file_but_not_student_or_enrollment_data(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
         ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
 
@@ -394,7 +543,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_cancel_batch_before_confirm_deletes_file_and_keeps_batch_record(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -412,7 +561,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_closed_year_without_window_blocks_import(): void
     {
-        $year = AcademicYear::factory()->closed()->create();
+        $year = AcademicYear::factory()->valid()->closed()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([
@@ -426,7 +575,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_closed_year_with_active_students_window_allows_import(): void
     {
-        $year = AcademicYear::factory()->closed()->create();
+        $year = AcademicYear::factory()->valid()->closed()->create();
         $admin = $this->admin();
 
         $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
@@ -443,7 +592,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_admin_without_personnel_record_can_still_import_during_window(): void
     {
-        $year = AcademicYear::factory()->closed()->create();
+        $year = AcademicYear::factory()->valid()->closed()->create();
         $admin = $this->admin();
 
         $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
@@ -460,7 +609,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_staff_cannot_import(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $staff = User::factory()->create();
         $staff->assignRole('staff');
 
@@ -475,7 +624,7 @@ class StudentImportServiceTest extends TestCase
 
     public function test_executive_cannot_import(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $executive = User::factory()->create();
         $executive->assignRole('executive');
 
@@ -488,14 +637,16 @@ class StudentImportServiceTest extends TestCase
         $this->service->uploadAndValidate($file, $year->id, $executive);
     }
 
-    public function test_confirm_import_rolls_back_entire_batch_on_failure(): void
+    public function test_confirm_rejects_database_number_conflict_without_partial_write(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
 
-        // แถวเดิมในระบบครองเลขที่ 1 ของห้องนี้ไปแล้ว ทำให้แถวที่ 2 ในไฟล์ชนกันตอน Confirm
+        // แถวเดิมในระบบครองเลขที่ 2 ของห้องนี้ไปแล้ว ทำให้แถวที่ 2 ในไฟล์ชนกันก่อนเริ่ม Import
+        $occupiedStudent = Student::factory()->create(['student_code' => '90000']);
         StudentEnrollment::factory()->create([
+            'student_id' => $occupiedStudent->id,
             'academic_year_id' => $year->id,
             'class_group_id' => $classGroup->id,
             'student_number' => 2,
@@ -507,21 +658,130 @@ class StudentImportServiceTest extends TestCase
         ]));
         $batch = $this->service->uploadAndValidate($file, $year->id, $admin);
 
+        $preview = $this->service->preview($batch);
+        $this->assertCount(1, $preview['number_conflicts']);
+        $this->assertSame(2, $preview['number_conflicts'][0]['student_number']);
+
         try {
             $this->service->confirmImport($batch, $admin);
-            $this->fail('Expected confirmImport to throw due to duplicate student_number.');
-        } catch (\Throwable $e) {
-            // expected
+            $this->fail('Expected confirmImport to reject the occupied student number.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('เลขที่ 2', $exception->getMessage());
         }
 
-        // แถวแรกต้องไม่ถูก Import ค้างไว้เลย ทั้ง Batch ต้อง rollback
+        // การตรวจพบก่อน transaction ต้องไม่มีนักเรียนแถวแรกถูก Import ค้างไว้
         $this->assertDatabaseMissing('students', ['student_code' => '00001']);
-        $this->assertEquals(StudentImportBatch::STATUS_FAILED, $batch->fresh()->status);
+        $this->assertEquals(StudentImportBatch::STATUS_READY, $batch->fresh()->status);
+    }
+
+    public function test_confirm_rejects_failed_batch(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        $file = $this->fakeCsvUpload("student_code,prefix\n00001,เด็กชาย\n");
+        $batch = $this->service->uploadAndValidate($file, $year->id, $admin);
+
+        $this->assertSame(StudentImportBatch::STATUS_FAILED, $batch->status);
+
+        try {
+            $this->service->confirmImport($batch, $admin);
+            $this->fail('Expected a failed batch to be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('พร้อมนำเข้า', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('students', 0);
+        $this->assertSame(StudentImportBatch::STATUS_FAILED, $batch->fresh()->status);
+    }
+
+    public function test_confirm_rejects_ready_batch_without_valid_rows(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'สมชาย', 'ใจดี', '1', '1', '1', 'enrolled'],
+        ]));
+        $batch = $this->service->uploadAndValidate($file, $year->id, $admin);
+        $batch->rows()->delete();
+        $batch->update(['total_rows' => 0, 'valid_rows' => 0, 'invalid_rows' => 0]);
+
+        try {
+            $this->service->confirmImport($batch->fresh(), $admin);
+            $this->fail('Expected an empty batch to be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('ไม่พบข้อมูลนักเรียน', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('students', 0);
+        $this->assertSame(StudentImportBatch::STATUS_READY, $batch->fresh()->status);
+    }
+
+    public function test_preview_and_confirm_reject_inactive_class_group(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        ClassGroup::factory()->create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 1,
+            'room_number' => 1,
+            'is_active' => false,
+        ]);
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'สมชาย', 'ใจดี', '1', '1', '1', 'enrolled'],
+        ]));
+        $batch = $this->service->uploadAndValidate($file, $year->id, $admin);
+
+        $preview = $this->service->preview($batch);
+        $this->assertSame('101', $preview['inactive_class_groups'][0]['class_code']);
+
+        try {
+            $this->service->confirmImport($batch, $admin);
+            $this->fail('Expected an inactive class group to be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('101', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('students', 0);
+    }
+
+    public function test_completed_batch_cannot_be_confirmed_again(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $admin = $this->admin();
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'สมชาย', 'ใจดี', '1', '1', '1', 'enrolled'],
+        ]));
+        $batch = $this->service->uploadAndValidate($file, $year->id, $admin);
+        $this->service->confirmImport($batch, $admin, ['confirm_new_class_groups' => true]);
+
+        try {
+            $this->service->confirmImport($batch->fresh(), $admin, ['confirm_new_class_groups' => true]);
+            $this->fail('Expected a completed batch to be rejected.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('พร้อมนำเข้า', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('students', 1);
+        $this->assertDatabaseCount('student_enrollments', 1);
+    }
+
+    public function test_upload_rejects_year_before_2565(): void
+    {
+        $year = AcademicYear::create(['year_be' => 2564, 'status' => 'open']);
+        $admin = $this->admin();
+        $file = $this->fakeCsvUpload($this->csvContent([
+            ['00001', 'เด็กชาย', 'สมชาย', 'ใจดี', '1', '1', '1', 'enrolled'],
+        ]));
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessage('พ.ศ. 2565');
+
+        $this->service->uploadAndValidate($file, $year->id, $admin);
     }
 
     public function test_admin_can_import(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
         $file = $this->fakeCsvUpload($this->csvContent([

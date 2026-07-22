@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AcademicYear;
 use App\Models\ClassGroup;
 use App\Models\HistoricalEntryWindow;
+use App\Models\Personnel;
 use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\User;
@@ -45,7 +46,7 @@ class StudentControllerTest extends TestCase
 
     public function test_staff_can_view_index(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $this->enrolledStudent($year);
 
         $response = $this->actingAs($this->userWithRole('staff'))
@@ -63,7 +64,7 @@ class StudentControllerTest extends TestCase
 
     public function test_staff_cannot_export(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
 
         $response = $this->actingAs($this->userWithRole('staff'))
             ->get(route('students.export', ['academic_year_id' => $year->id]));
@@ -73,7 +74,7 @@ class StudentControllerTest extends TestCase
 
     public function test_executive_can_export(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $this->enrolledStudent($year);
 
         $response = $this->actingAs($this->userWithRole('executive'))
@@ -101,7 +102,7 @@ class StudentControllerTest extends TestCase
 
     public function test_admin_can_access_create_form(): void
     {
-        AcademicYear::factory()->open()->create();
+        AcademicYear::factory()->valid()->open()->create();
 
         $response = $this->actingAs($this->userWithRole('admin'))
             ->get(route('students.create'));
@@ -111,7 +112,7 @@ class StudentControllerTest extends TestCase
 
     // --- Academic year dropdown filtering ---
 
-    public function test_index_academic_year_dropdown_excludes_years_before_2566(): void
+    public function test_index_academic_year_dropdown_excludes_years_before_2565(): void
     {
         $validYear = AcademicYear::create([
             'year_be' => 2567,
@@ -129,10 +130,10 @@ class StudentControllerTest extends TestCase
 
         $this->assertTrue($academicYears->contains('id', $validYear->id));
         $this->assertFalse($academicYears->contains('id', $invalidYear->id));
-        $this->assertTrue($academicYears->every(fn (AcademicYear $year) => $year->year_be >= 2566));
+        $this->assertTrue($academicYears->every(fn (AcademicYear $year) => $year->year_be >= 2565));
     }
 
-    public function test_create_form_academic_year_dropdown_excludes_years_before_2566(): void
+    public function test_create_form_academic_year_dropdown_excludes_years_before_2565(): void
     {
         $validYear = AcademicYear::create([
             'year_be' => 2568,
@@ -150,9 +151,9 @@ class StudentControllerTest extends TestCase
         $this->assertFalse($academicYears->contains('id', $invalidYear->id));
     }
 
-    public function test_show_available_years_dropdown_excludes_years_before_2566(): void
+    public function test_show_available_years_dropdown_excludes_years_before_2565(): void
     {
-        $year = AcademicYear::create(['year_be' => 2566, 'status' => 'open']);
+        $year = AcademicYear::create(['year_be' => 2565, 'status' => 'open']);
         $enrollment = $this->enrolledStudent($year);
 
         $invalidYear = AcademicYear::factory()->open()->create();
@@ -164,12 +165,12 @@ class StudentControllerTest extends TestCase
         $availableYears = $response->viewData('availableYears');
 
         $this->assertFalse($availableYears->contains('id', $invalidYear->id));
-        $this->assertTrue($availableYears->every(fn (AcademicYear $year) => $year->year_be >= 2566));
+        $this->assertTrue($availableYears->every(fn (AcademicYear $year) => $year->year_be >= 2565));
     }
 
     public function test_create_class_group_modal_has_no_nested_form_and_buttons_are_type_button(): void
     {
-        AcademicYear::factory()->open()->create();
+        AcademicYear::factory()->valid()->open()->create();
 
         $response = $this->actingAs($this->userWithRole('admin'))
             ->get(route('students.create'));
@@ -200,7 +201,7 @@ class StudentControllerTest extends TestCase
 
     public function test_edit_class_group_modal_fields_have_no_required_attribute(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $enrollment = $this->enrolledStudent($year);
 
         // Modal สร้างห้องเรียนถูก include อยู่ภายในฟอร์มแก้ไขนักเรียนหลัก (ไม่มี <form> ซ้อน)
@@ -218,13 +219,10 @@ class StudentControllerTest extends TestCase
         $modalEnd = strpos($html, '</main>', $modalStart);
         $modalHtml = substr($html, $modalStart, ($modalEnd ?: strlen($html)) - $modalStart);
 
-        preg_match('/<select[^>]*data-new-grade-level[^>]*>/', $modalHtml, $gradeLevelTag);
-        preg_match('/<input[^>]*data-new-room-number[^>]*>/', $modalHtml, $roomNumberTag);
+        preg_match('/<input[^>]*data-new-class-code[^>]*>/', $modalHtml, $classCodeTag);
 
-        $this->assertNotEmpty($gradeLevelTag, 'ไม่พบฟิลด์ชั้นในโมดัลสร้างห้องเรียน');
-        $this->assertNotEmpty($roomNumberTag, 'ไม่พบฟิลด์เลขห้องในโมดัลสร้างห้องเรียน');
-        $this->assertDoesNotMatchRegularExpression('/\brequired\b/', $gradeLevelTag[0], 'ฟิลด์ชั้นในโมดัลต้องไม่มี required เพราะจะ block การ submit ฟอร์มหลัก');
-        $this->assertDoesNotMatchRegularExpression('/\brequired\b/', $roomNumberTag[0], 'ฟิลด์เลขห้องในโมดัลต้องไม่มี required เพราะจะ block การ submit ฟอร์มหลัก');
+        $this->assertNotEmpty($classCodeTag, 'ไม่พบฟิลด์รหัสห้องในโมดัลสร้างห้องเรียน');
+        $this->assertDoesNotMatchRegularExpression('/\brequired\b/', $classCodeTag[0], 'ฟิลด์รหัสห้องในโมดัลต้องไม่มี required เพราะจะ block การ submit ฟอร์มหลัก');
     }
 
     public function test_super_admin_bypasses_all_permission_checks(): void
@@ -241,7 +239,7 @@ class StudentControllerTest extends TestCase
     public function test_admin_can_create_student_with_enrollment(): void
     {
         $admin = $this->userWithRole('admin');
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create([
             'academic_year_id' => $year->id,
             'grade_level' => 2,
@@ -251,6 +249,7 @@ class StudentControllerTest extends TestCase
         $response = $this->actingAs($admin)->post(route('students.store'), [
             'student_code' => '99999',
             'prefix' => 'เด็กชาย',
+            'gender' => Student::GENDER_MALE,
             'first_name' => 'ทดสอบ',
             'last_name' => 'ระบบ',
             'status' => Student::STATUS_ACTIVE,
@@ -261,19 +260,21 @@ class StudentControllerTest extends TestCase
         ]);
 
         $student = Student::byCode('99999')->first();
-        $response->assertRedirect(route('students.index'));
+        $response->assertRedirect(route('students.index', ['academic_year_id' => $year->id]));
         $this->assertNotNull($student);
+        $this->assertSame(Student::GENDER_MALE, $student->gender);
         $this->assertDatabaseHas('student_enrollments', [
             'student_id' => $student->id,
             'academic_year_id' => $year->id,
             'class_group_id' => $classGroup->id,
+            'gender_snapshot' => Student::GENDER_MALE,
         ]);
     }
 
     public function test_create_rejects_duplicate_student_code(): void
     {
         $admin = $this->userWithRole('admin');
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
         $existing = Student::factory()->create();
 
@@ -295,8 +296,8 @@ class StudentControllerTest extends TestCase
     public function test_create_rejects_class_group_not_in_selected_year(): void
     {
         $admin = $this->userWithRole('admin');
-        $year = AcademicYear::factory()->open()->create();
-        $otherYear = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $otherYear = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $otherYear->id]);
 
         $response = $this->actingAs($admin)->post(route('students.store'), [
@@ -317,7 +318,7 @@ class StudentControllerTest extends TestCase
     public function test_staff_cannot_create_student(): void
     {
         $staff = $this->userWithRole('staff');
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
 
         $response = $this->actingAs($staff)->post(route('students.store'), [
@@ -338,7 +339,7 @@ class StudentControllerTest extends TestCase
     public function test_admin_can_update_student(): void
     {
         $admin = $this->userWithRole('admin');
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $enrollment = $this->enrolledStudent($year);
         $student = $enrollment->student;
         $newClassGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
@@ -365,6 +366,65 @@ class StudentControllerTest extends TestCase
         $this->assertEquals(StudentEnrollment::STATUS_TRANSFERRED, $enrollment->status);
     }
 
+    public function test_editing_yearly_name_does_not_change_master_identity_by_default(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $enrollment = $this->enrolledStudent($year);
+        $student = $enrollment->student;
+        $student->update(['gender' => Student::GENDER_MALE]);
+        $masterFirstName = $student->first_name;
+
+        $response = $this->actingAs($admin)->put(route('students.update', $student), [
+            'student_code' => $student->student_code,
+            'prefix_snapshot' => 'เด็กชาย',
+            'gender_snapshot' => Student::GENDER_FEMALE,
+            'first_name_snapshot' => 'ชื่อเฉพาะปี',
+            'last_name_snapshot' => 'นามสกุลเฉพาะปี',
+            'status' => $student->status,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $enrollment->class_group_id,
+            'student_number' => $enrollment->student_number,
+            'enrollment_status' => $enrollment->status,
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame($masterFirstName, $student->refresh()->first_name);
+        $this->assertSame(Student::GENDER_MALE, $student->gender);
+        $this->assertSame('ชื่อเฉพาะปี', $enrollment->refresh()->first_name_snapshot);
+        $this->assertSame(Student::GENDER_FEMALE, $enrollment->gender_snapshot);
+        $this->assertSame('นามสกุลเฉพาะปี', $enrollment->last_name_snapshot);
+    }
+
+    public function test_yearly_name_can_be_explicitly_synced_to_master_identity(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $enrollment = $this->enrolledStudent($year);
+        $student = $enrollment->student;
+
+        $response = $this->actingAs($admin)->put(route('students.update', $student), [
+            'student_code' => $student->student_code,
+            'prefix_snapshot' => 'เด็กหญิง',
+            'gender_snapshot' => Student::GENDER_FEMALE,
+            'first_name_snapshot' => 'ชื่อปัจจุบัน',
+            'last_name_snapshot' => 'นามสกุลปัจจุบัน',
+            'sync_master_identity' => '1',
+            'status' => $student->status,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $enrollment->class_group_id,
+            'student_number' => $enrollment->student_number,
+            'enrollment_status' => $enrollment->status,
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $student->refresh();
+        $this->assertSame('เด็กหญิง', $student->prefix);
+        $this->assertSame(Student::GENDER_FEMALE, $student->gender);
+        $this->assertSame('ชื่อปัจจุบัน', $student->first_name);
+        $this->assertSame('นามสกุลปัจจุบัน', $student->last_name);
+    }
+
     public function test_toggle_status_flips_active_and_inactive_without_deleting(): void
     {
         $admin = $this->userWithRole('admin');
@@ -379,7 +439,7 @@ class StudentControllerTest extends TestCase
 
     public function test_show_displays_enrollment_history(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $enrollment = $this->enrolledStudent($year);
 
         $response = $this->actingAs($this->userWithRole('staff'))
@@ -393,7 +453,7 @@ class StudentControllerTest extends TestCase
 
     public function test_index_search_filters_by_student_code(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
 
         $matching = Student::factory()->create(['student_code' => 'FINDME01']);
@@ -420,7 +480,7 @@ class StudentControllerTest extends TestCase
 
     public function test_index_filters_by_grade_level_and_room_number(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroupA = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
         $classGroupB = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 2, 'room_number' => 2]);
 
@@ -435,9 +495,59 @@ class StudentControllerTest extends TestCase
         $response->assertDontSee($enrollmentB->student->student_code);
     }
 
+    public function test_index_filters_by_canonical_class_code(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroupA = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 1, 'room_number' => 1]);
+        $classGroupB = ClassGroup::factory()->create(['academic_year_id' => $year->id, 'grade_level' => 2, 'room_number' => 1]);
+        $enrollmentA = StudentEnrollment::factory()->create(['academic_year_id' => $year->id, 'class_group_id' => $classGroupA->id]);
+        $enrollmentB = StudentEnrollment::factory()->create(['academic_year_id' => $year->id, 'class_group_id' => $classGroupB->id]);
+
+        $response = $this->actingAs($this->userWithRole('staff'))
+            ->get(route('students.index', ['academic_year_id' => $year->id, 'class_code' => 'ม.101']));
+
+        $response->assertOk();
+        $response->assertSee($enrollmentA->student->student_code);
+        $response->assertDontSee($enrollmentB->student->student_code);
+    }
+
+    public function test_index_searches_name_snapshot_for_selected_year(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $enrollment = $this->enrolledStudent($year);
+        $enrollment->update([
+            'first_name_snapshot' => 'ชื่อย้อนหลังเฉพาะปี',
+            'last_name_snapshot' => 'ค้นพบ',
+        ]);
+
+        $response = $this->actingAs($this->userWithRole('staff'))
+            ->get(route('students.index', ['academic_year_id' => $year->id, 'q' => 'ชื่อย้อนหลังเฉพาะปี']));
+
+        $response->assertOk()->assertSee($enrollment->student->student_code);
+    }
+
+    public function test_super_admin_sees_legacy_student_codes_that_need_correction(): void
+    {
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
+        $student = Student::factory()->create(['student_code' => 'STU0002']);
+        StudentEnrollment::factory()->create([
+            'student_id' => $student->id,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+        ]);
+
+        $response = $this->actingAs($this->userWithRole('super_admin'))
+            ->get(route('students.index', ['academic_year_id' => $year->id]));
+
+        $response->assertOk()
+            ->assertSee('พบเลขประจำตัวเดิมที่ไม่ใช่ตัวเลข 5 หลัก')
+            ->assertSee('STU0002');
+    }
+
     public function test_index_paginates_results(): void
     {
-        $year = AcademicYear::factory()->open()->create();
+        $year = AcademicYear::factory()->valid()->open()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
 
         StudentEnrollment::factory()->count(25)->create([
@@ -457,7 +567,7 @@ class StudentControllerTest extends TestCase
     public function test_cannot_edit_student_in_closed_year_without_window(): void
     {
         $admin = $this->userWithRole('admin');
-        $year = AcademicYear::factory()->closed()->create();
+        $year = AcademicYear::factory()->valid()->closed()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
         $enrollment = StudentEnrollment::factory()->create([
             'academic_year_id' => $year->id,
@@ -477,14 +587,14 @@ class StudentControllerTest extends TestCase
             'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
         ]);
 
-        $response->assertForbidden();
+        $response->assertSessionHasErrors('academic_year_id');
     }
 
     public function test_can_edit_student_in_closed_year_with_active_window_in_scope(): void
     {
         $admin = $this->userWithRole('admin');
-        \App\Models\Personnel::factory()->create(['user_id' => $admin->id]);
-        $year = AcademicYear::factory()->closed()->create();
+        Personnel::factory()->create(['user_id' => $admin->id]);
+        $year = AcademicYear::factory()->valid()->closed()->create();
         $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
         $enrollment = StudentEnrollment::factory()->create([
             'academic_year_id' => $year->id,
@@ -509,5 +619,165 @@ class StudentControllerTest extends TestCase
 
         $response->assertRedirect(route('students.show', $student));
         $this->assertEquals('ใหม่', $student->refresh()->first_name);
+    }
+
+    public function test_create_requires_exactly_five_numeric_digits_for_student_code(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
+
+        foreach (['1234', '123456', '12A45'] as $studentCode) {
+            $response = $this->actingAs($admin)->post(route('students.store'), [
+                'student_code' => $studentCode,
+                'prefix' => 'เด็กชาย',
+                'first_name' => 'ทดสอบ',
+                'last_name' => 'รหัส',
+                'status' => Student::STATUS_ACTIVE,
+                'academic_year_id' => $year->id,
+                'class_group_id' => $classGroup->id,
+                'student_number' => 1,
+                'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+            ]);
+
+            $response->assertSessionHasErrors('student_code');
+        }
+
+        $this->assertDatabaseCount('students', 0);
+    }
+
+    public function test_create_preserves_leading_zero_student_code(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
+
+        $this->actingAs($admin)->post(route('students.store'), [
+            'student_code' => '00001',
+            'prefix' => 'เด็กหญิง',
+            'first_name' => 'เลขศูนย์',
+            'last_name' => 'นำหน้า',
+            'status' => Student::STATUS_ACTIVE,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 1,
+            'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('students', ['student_code' => '00001']);
+    }
+
+    public function test_create_rejects_student_number_already_used_in_selected_class(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
+        StudentEnrollment::factory()->create([
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 7,
+        ]);
+
+        $response = $this->actingAs($admin)->post(route('students.store'), [
+            'student_code' => '54321',
+            'prefix' => 'เด็กชาย',
+            'first_name' => 'เลขที่',
+            'last_name' => 'ซ้ำ',
+            'status' => Student::STATUS_ACTIVE,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 7,
+            'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+        ]);
+
+        $response->assertSessionHasErrors('student_number');
+        $this->assertDatabaseMissing('students', ['student_code' => '54321']);
+    }
+
+    public function test_create_rejects_student_number_above_database_limit(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
+
+        $response = $this->actingAs($admin)->post(route('students.store'), [
+            'student_code' => '54322',
+            'prefix' => 'เด็กชาย',
+            'first_name' => 'เลขที่',
+            'last_name' => 'เกิน',
+            'status' => Student::STATUS_ACTIVE,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => StudentEnrollment::MAX_STUDENT_NUMBER + 1,
+            'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+        ]);
+
+        $response->assertSessionHasErrors('student_number');
+    }
+
+    public function test_create_rejects_year_before_2565(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::create(['year_be' => 2564, 'status' => 'open']);
+        $classGroup = ClassGroup::factory()->create(['academic_year_id' => $year->id]);
+
+        $response = $this->actingAs($admin)->post(route('students.store'), [
+            'student_code' => '54323',
+            'prefix' => 'เด็กชาย',
+            'first_name' => 'ปีก่อน',
+            'last_name' => 'กำหนด',
+            'status' => Student::STATUS_ACTIVE,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 1,
+            'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+        ]);
+
+        $response->assertSessionHasErrors('academic_year_id');
+    }
+
+    public function test_create_rejects_inactive_class_group(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = AcademicYear::factory()->valid()->open()->create();
+        $classGroup = ClassGroup::factory()->create([
+            'academic_year_id' => $year->id,
+            'is_active' => false,
+        ]);
+
+        $response = $this->actingAs($admin)->post(route('students.store'), [
+            'student_code' => '54324',
+            'prefix' => 'เด็กหญิง',
+            'first_name' => 'ห้อง',
+            'last_name' => 'ปิด',
+            'status' => Student::STATUS_ACTIVE,
+            'academic_year_id' => $year->id,
+            'class_group_id' => $classGroup->id,
+            'student_number' => 1,
+            'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+        ]);
+
+        $response->assertSessionHasErrors('class_group_id');
+        $this->assertDatabaseMissing('students', ['student_code' => '54324']);
+    }
+
+    public function test_create_returns_validation_errors_for_array_year_and_class_inputs(): void
+    {
+        $admin = $this->userWithRole('admin');
+
+        $response = $this->actingAs($admin)->post(route('students.store'), [
+            'student_code' => '54325',
+            'prefix' => 'เด็กชาย',
+            'first_name' => 'ข้อมูล',
+            'last_name' => 'ผิดรูปแบบ',
+            'status' => Student::STATUS_ACTIVE,
+            'academic_year_id' => ['invalid'],
+            'class_group_id' => ['invalid'],
+            'student_number' => 1,
+            'enrollment_status' => StudentEnrollment::STATUS_ENROLLED,
+        ]);
+
+        $response->assertSessionHasErrors(['academic_year_id', 'class_group_id']);
+        $this->assertDatabaseMissing('students', ['student_code' => '54325']);
     }
 }

@@ -23,6 +23,7 @@ class StudentEnrollmentFactory extends Factory
             'student_number' => fake()->unique()->numberBetween(1, 60),
             'status' => StudentEnrollment::STATUS_ENROLLED,
             'prefix_snapshot' => $student->prefix,
+            'gender_snapshot' => $student->gender,
             'first_name_snapshot' => $student->first_name,
             'last_name_snapshot' => $student->last_name,
         ];
