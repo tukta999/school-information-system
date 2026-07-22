@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
@@ -17,7 +18,7 @@ class RolePermissionTest extends TestCase
         parent::setUp();
 
         // รัน RolePermissionSeeder
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
     }
 
     public function test_all_roles_are_created(): void
@@ -66,14 +67,17 @@ class RolePermissionTest extends TestCase
             'awards.school.manage-own',
             'awards.school.manage-all',
             'awards.school.approve',
+            'schools.view',
+            'schools.manage',
         ];
 
         foreach ($expectedPermissions as $permissionName) {
             $this->assertDatabaseHas('permissions', ['name' => $permissionName]);
         }
 
-        // รวม historical-entry-windows.manage ที่ตั้งใจไม่ sync ให้ role ใด (ผ่าน Gate::before เท่านั้น)
-        $this->assertEquals(33, Permission::count());
+        $this->assertDatabaseHas('permissions', ['name' => 'academic-years.manage']);
+        $this->assertDatabaseHas('permissions', ['name' => 'historical-entry-windows.manage']);
+        $this->assertEquals(36, Permission::count());
     }
 
     public function test_staff_has_correct_permissions(): void
@@ -158,8 +162,10 @@ class RolePermissionTest extends TestCase
         $this->assertTrue($admin->hasPermissionTo('awards.school.approve'));
 
         $this->assertFalse($admin->hasPermissionTo('roles.manage'));
+        $this->assertFalse($admin->hasPermissionTo('academic-years.manage'));
+        $this->assertFalse($admin->hasPermissionTo('historical-entry-windows.manage'));
 
-        $this->assertEquals(31, $admin->permissions->count());
+        $this->assertEquals(33, $admin->permissions->count());
     }
 
     public function test_super_admin_role_exists_but_has_no_direct_permissions(): void
@@ -184,6 +190,8 @@ class RolePermissionTest extends TestCase
         $this->assertTrue($user->can('audit.view'));
         $this->assertTrue($user->can('reports.export'));
         $this->assertTrue($user->can('approvals.approve'));
+        $this->assertTrue($user->can('academic-years.manage'));
+        $this->assertTrue($user->can('historical-entry-windows.manage'));
 
         // ทดสอบ permission ที่ไม่มีอยู่จริง - super_admin ควรผ่านได้ทั้งหมด
         $this->assertTrue($user->can('any.permission'));
@@ -230,18 +238,18 @@ class RolePermissionTest extends TestCase
     public function test_seeder_can_run_multiple_times_without_duplicates(): void
     {
         // รัน seeder อีกครั้ง
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
 
         // ตรวจสอบว่าไม่มีข้อมูลซ้ำ
         $this->assertEquals(4, Role::count());
-        $this->assertEquals(33, Permission::count());
+        $this->assertEquals(36, Permission::count());
 
         // ตรวจสอบว่าสิทธิ์ยังคงถูกต้อง
         $staff = Role::findByName('staff');
         $this->assertEquals(9, $staff->permissions->count());
 
         $admin = Role::findByName('admin');
-        $this->assertEquals(31, $admin->permissions->count());
+        $this->assertEquals(33, $admin->permissions->count());
     }
 
     public function test_user_can_have_multiple_roles(): void

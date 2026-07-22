@@ -9,7 +9,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
-#[Fillable(['parent_id', 'code', 'name_th', 'unit_type', 'is_active', 'sort_order'])]
+#[Fillable(['parent_id', 'code', 'name_th', 'unit_type', 'is_active', 'sort_order', 'school_id'])]
 class OrganizationalUnit extends Model
 {
     use HasFactory;
@@ -59,6 +59,11 @@ class OrganizationalUnit extends Model
     public function scopeActive($query)
     {
         return $query->where('is_active', true);
+    }
+
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
     }
 
     protected static function booted(): void

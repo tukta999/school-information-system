@@ -29,6 +29,7 @@ use Illuminate\Support\Facades\Crypt;
     'government_service_start_date',
     'school_start_date',
     'status',
+    'school_id',
 ])]
 #[Hidden(['citizen_id_encrypted', 'citizen_id_hash'])]
 class Personnel extends Model
@@ -121,6 +122,11 @@ class Personnel extends Model
     public function scopeActive($query)
     {
         return $query->where('status', 'active');
+    }
+
+    public function school(): BelongsTo
+    {
+        return $this->belongsTo(School::class);
     }
 
     public function setCitizenIdAttribute(?string $value): void

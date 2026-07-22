@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,71 +12,173 @@
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
 
     @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+    <script>
+        (function () {
+            var t = localStorage.getItem('theme') || 'light';
+            document.documentElement.setAttribute('data-theme', t);
+        }());
+    </script>
 </head>
 <body>
-    <div class="app-shell">
-        <aside class="app-sidebar p-3">
-            <div class="d-flex align-items-center gap-2 mb-4 px-2">
-                <i class="bi bi-mortarboard-fill fs-4 text-primary"></i>
-                <span class="fw-semibold text-white">ระบบสารสนเทศโรงเรียน</span>
+
+<div class="app-shell" id="appShell">
+
+    {{-- Sidebar backdrop (mobile overlay) --}}
+    <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+    {{-- ===== Sidebar ===== --}}
+    <aside class="app-sidebar" id="appSidebar">
+        <div class="sidebar-header">
+            @php($brandSchool = app(\App\Services\SchoolContextService::class)->getDefaultSchool())
+            <div class="d-flex align-items-center gap-2 min-w-0">
+                @if($brandSchool?->logo_url)
+                    <img src="{{ $brandSchool->logo_url }}" alt="{{ $brandSchool->display_name }}"
+                         class="flex-shrink-0" style="height:1.5rem;width:auto;object-fit:contain;">
+                @else
+                    <i class="bi bi-mortarboard-fill fs-5 flex-shrink-0" style="color:var(--clr-topbar)"></i>
+                @endif
+                <span class="sidebar-brand-text">
+                    {{ $brandSchool?->display_name ?? config('school.name', config('app.name')) }}
+                </span>
             </div>
+            <button type="button" class="sidebar-collapse-btn d-none d-lg-flex align-items-center"
+                    id="sidebarCollapseBtn" aria-label="ย่อ/ขยายเมนู">
+                <i class="bi bi-layout-sidebar-inset-reverse"></i>
+            </button>
+        </div>
+
+        <div class="sidebar-nav">
             <nav class="nav flex-column gap-1">
-                <a href="{{ route('dashboard') }}" class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
+                <a href="{{ route('dashboard') }}"
+                   class="nav-link {{ request()->routeIs('dashboard') ? 'active' : '' }}"
+                   data-label="แดชบอร์ด">
                     <i class="bi bi-grid-1x2-fill"></i>
-                    <span>แดชบอร์ด</span>
+                    <span class="nav-label">แดชบอร์ด</span>
                 </a>
+
                 @can('students.view')
-                    <a href="{{ route('students.index') }}" class="nav-link {{ request()->routeIs('students.*') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
+                    <a href="{{ route('students.index') }}"
+                       class="nav-link {{ request()->routeIs('students.*') ? 'active' : '' }}"
+                       data-label="นักเรียน">
                         <i class="bi bi-mortarboard"></i>
-                        <span>นักเรียน</span>
+                        <span class="nav-label">นักเรียน</span>
                     </a>
                 @endcan
+
                 @canany(['awards.students.view', 'awards.school.view'])
-                    <div class="px-3 pt-3 pb-1 text-uppercase small text-white-50">รางวัล</div>
+                    <div class="sidebar-section">รางวัล</div>
                     @can('awards.students.view')
-                        <a href="{{ route('awards.students.index') }}" class="nav-link {{ request()->routeIs('awards.students.*') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
+                        <a href="{{ route('awards.students.index') }}"
+                           class="nav-link {{ request()->routeIs('awards.students.*') ? 'active' : '' }}"
+                           data-label="รางวัลนักเรียน">
                             <i class="bi bi-award"></i>
-                            <span>รางวัลนักเรียน</span>
+                            <span class="nav-label">รางวัลนักเรียน</span>
                         </a>
                     @endcan
                     @can('awards.school.view')
-                        <a href="{{ route('awards.school.index') }}" class="nav-link {{ request()->routeIs('awards.school.*') ? 'active' : '' }} d-flex align-items-center gap-2 px-3 py-2">
-                            <i class="bi bi-award"></i>
-                            <span>รางวัลสถานศึกษา</span>
+                        <a href="{{ route('awards.school.index') }}"
+                           class="nav-link {{ request()->routeIs('awards.school.*') ? 'active' : '' }}"
+                           data-label="รางวัลสถานศึกษา">
+                            <i class="bi bi-award-fill"></i>
+                            <span class="nav-label">รางวัลสถานศึกษา</span>
+                        </a>
+                    @endcan
+                @endcanany
+
+                @canany(['schools.view', 'academic-years.manage'])
+                    <div class="sidebar-section">การตั้งค่า</div>
+                    @can('academic-years.manage')
+                        <a href="{{ route('settings.academic-years.index') }}"
+                           class="nav-link {{ request()->routeIs('settings.academic-years.*') ? 'active' : '' }}"
+                           data-label="ปีการศึกษา">
+                            <i class="bi bi-calendar3"></i>
+                            <span class="nav-label">ปีการศึกษา</span>
+                        </a>
+                    @endcan
+                    @can('schools.view')
+                        <a href="{{ route('settings.schools.index') }}"
+                           class="nav-link {{ request()->routeIs('settings.schools.*') ? 'active' : '' }}"
+                           data-label="ข้อมูลสถานศึกษา">
+                            <i class="bi bi-building"></i>
+                            <span class="nav-label">ข้อมูลสถานศึกษา</span>
                         </a>
                     @endcan
                 @endcanany
             </nav>
-        </aside>
+        </div>
+    </aside>
 
-        <div class="app-main">
-            <header class="app-topbar d-flex align-items-center justify-content-between px-3 py-2">
-                <button type="button" class="btn btn-light d-lg-none" data-sidebar-toggle aria-label="เปิดเมนู">
-                    <i class="bi bi-list fs-5"></i>
+    {{-- ===== Main Area ===== --}}
+    <div class="app-main">
+
+        {{-- Topbar --}}
+        <header class="app-topbar">
+            {{-- Mobile sidebar toggle --}}
+            <button type="button" class="topbar-toggle d-lg-none"
+                    data-sidebar-toggle aria-label="เปิดเมนู">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+            {{-- Desktop sidebar collapse (mirror of sidebar btn) --}}
+            <button type="button" class="topbar-toggle d-none d-lg-flex align-items-center"
+                    id="sidebarCollapseDesktop" aria-label="ย่อ/ขยายเมนู">
+                <i class="bi bi-list fs-5"></i>
+            </button>
+
+            <div class="ms-auto d-flex align-items-center gap-2">
+                {{-- Dark / Light mode toggle --}}
+                <button type="button" class="topbar-icon-btn" id="themeToggleBtn"
+                        aria-label="สลับโหมดสว่าง/มืด" title="สลับโหมด">
+                    <i class="bi bi-moon-fill" id="themeIcon"></i>
                 </button>
 
-                <div class="ms-auto d-flex align-items-center gap-3">
-                    <div class="text-end d-none d-sm-block">
-                        <div class="fw-semibold small">{{ auth()->user()->name }}</div>
-                        <div class="text-muted small">{{ auth()->user()->email }}</div>
-                    </div>
-                    <form method="POST" action="{{ route('logout') }}">
-                        @csrf
-                        <button type="submit" class="btn btn-outline-danger btn-sm d-flex align-items-center gap-1">
-                            <i class="bi bi-box-arrow-right"></i>
-                            <span>ออกจากระบบ</span>
-                        </button>
-                    </form>
+                {{-- Profile dropdown --}}
+                <div class="dropdown">
+                    <button type="button" class="profile-btn dropdown-toggle"
+                            data-bs-toggle="dropdown" aria-expanded="false" aria-label="เมนูผู้ใช้">
+                        <span class="avatar" aria-hidden="true">
+                            {{ strtoupper(mb_substr(auth()->user()->name, 0, 1, 'UTF-8')) }}
+                        </span>
+                        <span class="d-none d-sm-flex flex-column align-items-start">
+                            <span class="fw-semibold" style="font-size:.85rem;line-height:1.2">
+                                {{ auth()->user()->name }}
+                            </span>
+                            <span style="font-size:.75rem;line-height:1.2;opacity:.75">
+                                {{ auth()->user()->email }}
+                            </span>
+                        </span>
+                        <i class="bi bi-chevron-down caret d-none d-sm-inline"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end py-2" style="min-width:200px">
+                        <li class="px-3 py-1 mb-1 border-bottom" style="border-color:var(--clr-border)!important">
+                            <div class="fw-semibold small" style="color:var(--clr-text)">{{ auth()->user()->name }}</div>
+                            <div class="small" style="color:var(--clr-muted)">{{ auth()->user()->email }}</div>
+                        </li>
+                        <li>
+                            <form method="POST" action="{{ route('logout') }}" class="px-2">
+                                @csrf
+                                <button type="submit"
+                                        class="dropdown-item d-flex align-items-center gap-2 rounded-2 text-danger">
+                                    <i class="bi bi-box-arrow-right"></i>
+                                    <span>ออกจากระบบ</span>
+                                </button>
+                            </form>
+                        </li>
+                    </ul>
                 </div>
-            </header>
+            </div>
+        </header>
 
-            <main class="app-content">
-                @yield('content')
-            </main>
-        </div>
+        <main class="app-content">
+            @yield('content')
+            @stack('modals')
+        </main>
     </div>
+</div>
 
-    @include('partials.flash-toast')
-    @include('partials.confirm-modal')
+@include('partials.flash-toast')
+@include('partials.confirm-modal')
+
+@stack('scripts')
 </body>
 </html>

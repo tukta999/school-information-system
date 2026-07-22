@@ -51,15 +51,16 @@ class RolePermissionSeeder extends Seeder
             'awards.school.manage-own',
             'awards.school.manage-all',
             'awards.school.approve',
+            'schools.view',
+            'schools.manage',
         ];
 
         foreach ($permissions as $permission) {
             Permission::firstOrCreate(['name' => $permission]);
         }
 
-        // Permission พิเศษ: historical-entry-windows.manage
-        // เจตนาไม่ sync ให้ Role ใดเลย (ไม่อยู่ใน $permissions array ด้านบน)
-        // super_admin ได้สิทธิ์นี้ผ่าน Gate::before ใน AppServiceProvider เท่านั้น
+        // Permissions พิเศษที่ไม่ sync ให้ Role ใด และให้ super_admin ผ่าน Gate::before เท่านั้น
+        Permission::firstOrCreate(['name' => 'academic-years.manage']);
         Permission::firstOrCreate(['name' => 'historical-entry-windows.manage']);
 
         // สร้าง Roles และกำหนดสิทธิ์
@@ -97,7 +98,7 @@ class RolePermissionSeeder extends Seeder
 
         // Role: admin
         $admin = Role::firstOrCreate(['name' => 'admin']);
-        $adminPermissions = collect($permissions)->reject(fn($p) => $p === 'roles.manage')->all();
+        $adminPermissions = collect($permissions)->reject(fn ($p) => $p === 'roles.manage')->all();
         $admin->syncPermissions($adminPermissions);
 
         // Role: super_admin

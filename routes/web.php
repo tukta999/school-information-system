@@ -1,8 +1,11 @@
 <?php
 
+use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AwardPersonnelSearchController;
 use App\Http\Controllers\ClassGroupController;
+use App\Http\Controllers\HistoricalEntryWindowController;
 use App\Http\Controllers\SchoolAwardController;
+use App\Http\Controllers\SchoolController;
 use App\Http\Controllers\StudentAwardController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\StudentEnrollmentController;
@@ -85,3 +88,36 @@ Route::middleware('auth')->prefix('awards')->name('awards.')->group(function () 
         Route::get('/{award}/attachments/{attachment}/download', [SchoolAwardController::class, 'downloadAttachment'])->middleware('can:awards.school.view')->name('attachments.download');
     });
 });
+
+Route::middleware('auth')->prefix('settings/schools')->name('settings.schools.')->group(function () {
+    Route::get('/', [SchoolController::class, 'index'])->middleware('can:schools.view')->name('index');
+    Route::get('/create', [SchoolController::class, 'create'])->middleware('can:schools.manage')->name('create');
+    Route::post('/', [SchoolController::class, 'store'])->middleware('can:schools.manage')->name('store');
+    Route::get('/{school}', [SchoolController::class, 'show'])->middleware('can:schools.view')->name('show');
+    Route::get('/{school}/edit', [SchoolController::class, 'edit'])->middleware('can:schools.manage')->name('edit');
+    Route::put('/{school}', [SchoolController::class, 'update'])->middleware('can:schools.manage')->name('update');
+    Route::delete('/{school}', [SchoolController::class, 'destroy'])->middleware('can:schools.manage')->name('destroy');
+    Route::get('/{school}/logo', [SchoolController::class, 'logo'])->name('logo');
+    Route::delete('/{school}/logo', [SchoolController::class, 'deleteLogo'])->middleware('can:schools.manage')->name('logo.delete');
+    Route::post('/{school}/set-default', [SchoolController::class, 'setDefault'])->middleware('can:schools.manage')->name('set-default');
+    Route::patch('/{school}/toggle-active', [SchoolController::class, 'toggleActive'])->middleware('can:schools.manage')->name('toggle-active');
+});
+
+Route::middleware(['auth', 'can:academic-years.manage'])
+    ->prefix('settings/academic-years')
+    ->name('settings.academic-years.')
+    ->group(function () {
+        Route::get('/', [AcademicYearController::class, 'index'])->name('index');
+        Route::get('/{academicYear}', [AcademicYearController::class, 'show'])->name('show');
+        Route::patch('/{academicYear}', [AcademicYearController::class, 'update'])->name('update');
+        Route::post('/{academicYear}/open', [AcademicYearController::class, 'open'])->name('open');
+        Route::post('/{academicYear}/close', [AcademicYearController::class, 'close'])->name('close');
+        Route::post('/{academicYear}/set-current', [AcademicYearController::class, 'setCurrent'])->name('set-current');
+
+        Route::post('/{academicYear}/historical-entry-windows', [HistoricalEntryWindowController::class, 'store'])
+            ->middleware('can:historical-entry-windows.manage')
+            ->name('historical-entry-windows.store');
+        Route::patch('/{academicYear}/historical-entry-windows/{historicalEntryWindow}/cancel', [HistoricalEntryWindowController::class, 'cancel'])
+            ->middleware('can:historical-entry-windows.manage')
+            ->name('historical-entry-windows.cancel');
+    });
