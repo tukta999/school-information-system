@@ -25,13 +25,16 @@ class AcademicCalendarService
         }
 
         if ($setting->selection_mode === 'manual') {
-            return $setting->manualAcademicYear;
+            $manualYear = $setting->manualAcademicYear;
+
+            return $manualYear?->isOpen() ? $manualYear : null;
         }
 
         $today = Carbon::now('Asia/Bangkok')->toDateString();
 
         return AcademicYear::where('start_date', '<=', $today)
             ->where('end_date', '>=', $today)
+            ->open()
             ->first();
     }
 
@@ -67,7 +70,7 @@ class AcademicCalendarService
 
     public function canModifyYear(int $academicYearId): bool
     {
-        return ! $this->isYearClosed($academicYearId);
+        return AcademicYear::whereKey($academicYearId)->open()->exists();
     }
 
     public function canModifyTerm(int $academicTermId): bool
@@ -90,9 +93,21 @@ class AcademicCalendarService
             return false;
         }
 
-        if (! $year->isClosed()) {
+        if ($year->isSetup()) {
+            if ($module === 'students') {
+                return $user->hasRole('super_admin');
+            }
+
+            return ! $academicTermId || $this->canModifyTerm($academicTermId);
+        }
+
+        if ($year->isOpen()) {
             return $this->canModifyYear($academicYearId)
                 && (! $academicTermId || $this->canModifyTerm($academicTermId));
+        }
+
+        if (! $year->isClosed()) {
+            return false;
         }
 
         $term = $academicTermId ? AcademicTerm::find($academicTermId) : null;
@@ -112,9 +127,18 @@ class AcademicCalendarService
             return false;
         }
 
-        if (! $year->isClosed()) {
+        if ($year->isSetup()) {
+            return $module !== 'students'
+                && (! $academicTermId || $this->canModifyTerm($academicTermId));
+        }
+
+        if ($year->isOpen()) {
             return $this->canModifyYear($academicYearId)
                 && (! $academicTermId || $this->canModifyTerm($academicTermId));
+        }
+
+        if (! $year->isClosed()) {
+            return false;
         }
 
         $term = $academicTermId ? AcademicTerm::find($academicTermId) : null;

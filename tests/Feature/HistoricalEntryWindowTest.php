@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Events\HistoricalEntryWindowCancelled;
 use App\Events\HistoricalEntryWindowOpened;
+use App\Models\AcademicCalendarSetting;
 use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
 use App\Models\HistoricalEntryWindow;
@@ -13,6 +14,7 @@ use App\Models\PersonnelUnitAssignment;
 use App\Models\User;
 use App\Services\AcademicCalendarService;
 use App\Services\HistoricalEntryWindowService;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Tests\TestCase;
@@ -27,7 +29,7 @@ class HistoricalEntryWindowTest extends TestCase
     {
         parent::setUp();
 
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
 
         $this->service = app(HistoricalEntryWindowService::class);
     }
@@ -291,15 +293,16 @@ class HistoricalEntryWindowTest extends TestCase
     public function test_window_does_not_change_current_academic_year_setting(): void
     {
         $this->actingAsSuperAdmin();
-        $year = AcademicYear::factory()->closed()->create();
+        $currentYear = AcademicYear::factory()->open()->create();
+        $historicalYear = AcademicYear::factory()->closed()->create();
 
-        \App\Models\AcademicCalendarSetting::create([
+        AcademicCalendarSetting::create([
             'selection_mode' => 'manual',
-            'manual_academic_year_id' => $year->id,
+            'manual_academic_year_id' => $currentYear->id,
         ]);
 
         $window = $this->service->openWindow([
-            'academic_year_id' => $year->id,
+            'academic_year_id' => $historicalYear->id,
             'academic_term_id' => null,
             'scope_type' => HistoricalEntryWindow::SCOPE_ALL,
             'opens_at' => now()->subHour(),
@@ -309,10 +312,10 @@ class HistoricalEntryWindowTest extends TestCase
         ], ['projects']);
 
         $calendarService = app(AcademicCalendarService::class);
-        $this->assertEquals($year->id, $calendarService->getCurrentYear()?->id);
+        $this->assertEquals($currentYear->id, $calendarService->getCurrentYear()?->id);
 
         $this->service->cancelWindow($window, 'ยกเลิก');
-        $this->assertEquals($year->id, $calendarService->getCurrentYear()?->id);
+        $this->assertEquals($currentYear->id, $calendarService->getCurrentYear()?->id);
     }
 
     // --- Scope: all ---

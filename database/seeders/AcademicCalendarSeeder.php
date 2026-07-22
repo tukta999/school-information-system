@@ -4,34 +4,48 @@ namespace Database\Seeders;
 
 use App\Models\AcademicCalendarSetting;
 use App\Models\AcademicYear;
+use App\Models\School;
 use Illuminate\Database\Seeder;
 
 class AcademicCalendarSeeder extends Seeder
 {
     public function run(): void
     {
-        $currentYearBe = (int) now()->year + 543;
+        $defaultSchool = School::query()->default()->active()->firstOrFail();
+        $currentYearBe = AcademicYear::currentYearBe();
+        $maxYearBe = AcademicYear::maxValidYearBe();
 
-        for ($yearBe = 2566; $yearBe <= $currentYearBe; $yearBe++) {
+        for ($yearBe = AcademicYear::MIN_VALID_YEAR_BE; $yearBe <= $maxYearBe; $yearBe++) {
             $yearCe = $yearBe - 543;
+            $status = match (true) {
+                $yearBe < $currentYearBe => AcademicYear::STATUS_CLOSED,
+                $yearBe === $currentYearBe && ! AcademicYear::open()->exists() => AcademicYear::STATUS_OPEN,
+                default => AcademicYear::STATUS_SETUP,
+            };
 
             $academicYear = AcademicYear::firstOrCreate(
                 ['year_be' => $yearBe],
                 [
                     'year_ce' => $yearCe,
+                    'school_id' => $defaultSchool->id,
                     'start_date' => null,
                     'end_date' => null,
-                    'status' => 'setup',
+                    'status' => $status,
+                    'closed_at' => $status === AcademicYear::STATUS_CLOSED ? now() : null,
                     'notes' => null,
                 ]
             );
+
+            $termStatus = $academicYear->isClosed()
+                ? AcademicYear::STATUS_CLOSED
+                : AcademicYear::STATUS_SETUP;
 
             $academicYear->terms()->firstOrCreate(
                 ['term_number' => 1],
                 [
                     'start_date' => null,
                     'end_date' => null,
-                    'status' => 'setup',
+                    'status' => $termStatus,
                 ]
             );
 
@@ -40,15 +54,17 @@ class AcademicCalendarSeeder extends Seeder
                 [
                     'start_date' => null,
                     'end_date' => null,
-                    'status' => 'setup',
+                    'status' => $termStatus,
                 ]
             );
         }
 
         if (! AcademicCalendarSetting::exists()) {
+            $currentYear = AcademicYear::where('year_be', $currentYearBe)->open()->first();
+
             AcademicCalendarSetting::create([
-                'selection_mode' => 'auto',
-                'manual_academic_year_id' => null,
+                'selection_mode' => $currentYear ? 'manual' : 'auto',
+                'manual_academic_year_id' => $currentYear?->id,
                 'updated_by' => null,
             ]);
         }

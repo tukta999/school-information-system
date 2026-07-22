@@ -17,7 +17,7 @@ class AcademicYearFactory extends Factory
 
     public function definition(): array
     {
-        // เริ่มที่ปี ค.ศ. 3000 ซึ่งอยู่ไกลจากช่วงที่ AcademicCalendarSeeder ใช้จริง (2566-ปีปัจจุบัน)
+        // เริ่มที่ปี ค.ศ. 3000 ซึ่งอยู่ไกลจากช่วงที่ AcademicCalendarSeeder ใช้จริง
         // แล้วเพิ่มทีละ 1 แบบ deterministic เพื่อไม่ให้ชนกันเองในชุดเทสเดียวกัน
         $yearCe = 3000 + self::$sequence++;
         $yearBe = $yearCe + 543;
@@ -45,6 +45,22 @@ class AcademicYearFactory extends Factory
         return $this->state(fn (array $attributes) => [
             'status' => 'open',
         ]);
+    }
+
+    public function valid(): static
+    {
+        return $this->state(function (array $attributes) {
+            for ($yearBe = AcademicYear::maxValidYearBe(); $yearBe >= AcademicYear::MIN_VALID_YEAR_BE; $yearBe--) {
+                if (! AcademicYear::where('year_be', $yearBe)->exists()) {
+                    return [
+                        'year_be' => $yearBe,
+                        'year_ce' => $yearBe - 543,
+                    ];
+                }
+            }
+
+            throw new \RuntimeException('No unused valid academic year is available for this test.');
+        });
     }
 
     public function closed(): static

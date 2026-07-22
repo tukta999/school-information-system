@@ -11,6 +11,7 @@ use App\Models\HistoricalEntryWindowModule;
 use App\Models\HistoricalEntryWindowPersonnel;
 use App\Models\HistoricalEntryWindowUnit;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -67,9 +68,9 @@ class HistoricalEntryWindowService
             throw new InvalidArgumentException('opens_at, entry_closes_at, and review_closes_at are required.');
         }
 
-        $opensAt = \Illuminate\Support\Carbon::parse($data['opens_at']);
-        $entryClosesAt = \Illuminate\Support\Carbon::parse($data['entry_closes_at']);
-        $reviewClosesAt = \Illuminate\Support\Carbon::parse($data['review_closes_at']);
+        $opensAt = Carbon::parse($data['opens_at']);
+        $entryClosesAt = Carbon::parse($data['entry_closes_at']);
+        $reviewClosesAt = Carbon::parse($data['review_closes_at']);
 
         if (! $opensAt->lt($entryClosesAt)) {
             throw new InvalidArgumentException('opens_at must be before entry_closes_at.');
@@ -77,6 +78,27 @@ class HistoricalEntryWindowService
 
         if ($entryClosesAt->gt($reviewClosesAt)) {
             throw new InvalidArgumentException('entry_closes_at must not be after review_closes_at.');
+        }
+
+        foreach ($modules as $module) {
+            $overlappingWindow = HistoricalEntryWindow::query()
+                ->notCancelled()
+                ->forYear($year->id)
+                ->when(
+                    ! empty($data['academic_term_id']),
+                    fn ($query) => $query->where(function ($termQuery) use ($data) {
+                        $termQuery->whereNull('academic_term_id')
+                            ->orWhere('academic_term_id', $data['academic_term_id']);
+                    }),
+                )
+                ->whereHas('modules', fn ($query) => $query->where('module', $module))
+                ->where('opens_at', '<', $reviewClosesAt)
+                ->where('review_closes_at', '>', $opensAt)
+                ->exists();
+
+            if ($overlappingWindow) {
+                throw new InvalidArgumentException('An overlapping historical entry window already exists for this module.');
+            }
         }
 
         $window = DB::transaction(function () use ($data, $modules, $unitIds, $personnelIds) {
@@ -132,6 +154,10 @@ class HistoricalEntryWindowService
             throw new InvalidArgumentException('This historical entry window is already cancelled.');
         }
 
+        if (! in_array($window->status(), [HistoricalEntryWindow::STATUS_SCHEDULED, HistoricalEntryWindow::STATUS_ACTIVE], true)) {
+            throw new InvalidArgumentException('Only scheduled or active historical entry windows can be cancelled.');
+        }
+
         DB::transaction(function () use ($window, $reason) {
             $window->update([
                 'cancelled_at' => now(),
@@ -159,7 +185,7 @@ class HistoricalEntryWindowService
     {
         $windows = $this->findWindowsInTimeRange($year, $term, $module, forReview: false);
 
-        if ($bypassScope) {
+        if ($bypassScope || $user->hasRole('super_admin')) {
             return $windows->isNotEmpty();
         }
 

@@ -36,14 +36,12 @@ class AcademicYearFactoryTest extends TestCase
 
     public function test_factory_generated_years_do_not_collide_with_seeder_range(): void
     {
-        $currentYearBe = (int) now()->year + 543;
-
         $years = AcademicYear::factory()->count(10)->create();
 
         foreach ($years as $year) {
             $this->assertTrue(
-                $year->year_be < 2566 || $year->year_be > $currentYearBe + 100,
-                "year_be {$year->year_be} ทับช่วงที่ AcademicCalendarSeeder ใช้จริง (2566-{$currentYearBe})"
+                $year->year_be < AcademicYear::MIN_VALID_YEAR_BE || $year->year_be > AcademicYear::maxValidYearBe() + 100,
+                "year_be {$year->year_be} ทับช่วงที่ AcademicCalendarSeeder ใช้จริง"
             );
         }
     }
@@ -61,10 +59,10 @@ class AcademicYearFactoryTest extends TestCase
         $this->assertCount(15, $allYearCe->unique());
     }
 
-    public function test_valid_year_scope_excludes_years_before_2566(): void
+    public function test_valid_year_scope_includes_2565_and_excludes_older_years(): void
     {
-        $validYear = AcademicYear::create(['year_be' => 2566, 'status' => 'setup']);
-        $invalidYear = AcademicYear::factory()->create();
+        $validYear = AcademicYear::create(['year_be' => 2565, 'status' => 'setup']);
+        $invalidYear = AcademicYear::create(['year_be' => 2564, 'status' => 'setup']);
 
         $results = AcademicYear::validYear()->get();
 

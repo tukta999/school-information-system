@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicCalendarSetting;
-use App\Models\AcademicTerm;
 use App\Models\AcademicYear;
+use App\Models\School;
+use App\Models\User;
 use App\Services\AcademicCalendarService;
+use App\Services\AcademicYearManagementService;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -13,16 +16,36 @@ class AcademicCalendarTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_seeder_creates_years_from_2566_to_current_year(): void
+    public function test_seeder_creates_supported_years_through_next_planning_year(): void
     {
         $this->artisan('db:seed', ['--class' => 'AcademicCalendarSeeder']);
 
-        $currentYearBe = (int) now()->year + 543;
-        $expectedCount = $currentYearBe - 2566 + 1;
+        $currentYearBe = AcademicYear::currentYearBe();
+        $expectedCount = AcademicYear::maxValidYearBe() - AcademicYear::MIN_VALID_YEAR_BE + 1;
+        $defaultSchool = School::query()->default()->active()->firstOrFail();
 
         $this->assertDatabaseCount('academic_years', $expectedCount);
-        $this->assertDatabaseHas('academic_years', ['year_be' => 2566]);
-        $this->assertDatabaseHas('academic_years', ['year_be' => $currentYearBe]);
+        $this->assertSame(
+            [$defaultSchool->id],
+            AcademicYear::query()->pluck('school_id')->unique()->values()->all(),
+        );
+        $this->assertDatabaseHas('academic_years', [
+            'year_be' => 2565,
+            'status' => AcademicYear::STATUS_CLOSED,
+        ]);
+        $this->assertDatabaseHas('academic_years', [
+            'year_be' => $currentYearBe,
+            'status' => AcademicYear::STATUS_OPEN,
+        ]);
+        $this->assertDatabaseHas('academic_years', [
+            'year_be' => AcademicYear::maxValidYearBe(),
+            'status' => AcademicYear::STATUS_SETUP,
+        ]);
+
+        $this->assertDatabaseHas('academic_calendar_settings', [
+            'selection_mode' => 'manual',
+            'manual_academic_year_id' => AcademicYear::where('year_be', $currentYearBe)->value('id'),
+        ]);
     }
 
     public function test_seeder_can_run_multiple_times_without_duplicates(): void
@@ -101,7 +124,7 @@ class AcademicCalendarTest extends TestCase
             'status' => 'setup',
         ]);
 
-        $service = new AcademicCalendarService();
+        $service = new AcademicCalendarService;
         $currentYear = $service->getCurrentYear();
 
         $this->assertNotNull($currentYear);
@@ -124,7 +147,7 @@ class AcademicCalendarTest extends TestCase
             'status' => 'open',
         ]);
 
-        $service = new AcademicCalendarService();
+        $service = new AcademicCalendarService;
         $currentYear = $service->getCurrentYear();
 
         $this->assertNull($currentYear);
@@ -145,7 +168,7 @@ class AcademicCalendarTest extends TestCase
             'manual_academic_year_id' => $year->id,
         ]);
 
-        $service = new AcademicCalendarService();
+        $service = new AcademicCalendarService;
         $currentYear = $service->getCurrentYear();
 
         $this->assertNotNull($currentYear);
@@ -182,7 +205,7 @@ class AcademicCalendarTest extends TestCase
             'selection_mode' => 'auto',
         ]);
 
-        $service = new AcademicCalendarService();
+        $service = new AcademicCalendarService;
         $currentTerm = $service->getCurrentTerm();
 
         $this->assertNotNull($currentTerm);
@@ -205,25 +228,31 @@ class AcademicCalendarTest extends TestCase
         }
     }
 
-    public function test_overlapping_year_dates_are_rejected(): void
+    public function test_management_service_rejects_overlapping_year_dates(): void
     {
+        $this->seed(RolePermissionSeeder::class);
+        $superAdmin = User::factory()->create();
+        $superAdmin->assignRole('super_admin');
+
         $year1 = AcademicYear::create([
-            'year_be' => 2566,
-            'year_ce' => 2023,
+            'year_be' => 2565,
             'start_date' => '2023-05-15',
             'end_date' => '2024-03-31',
             'status' => 'open',
         ]);
 
         $year2 = AcademicYear::create([
-            'year_be' => 2567,
-            'year_ce' => 2024,
-            'start_date' => '2024-03-01',
-            'end_date' => '2025-02-28',
+            'year_be' => 2566,
             'status' => 'setup',
         ]);
 
-        $this->assertTrue(true);
+        $this->expectException(\InvalidArgumentException::class);
+
+        app(AcademicYearManagementService::class)->updateDetails($year2, [
+            'start_date' => '2024-03-01',
+            'end_date' => '2025-02-28',
+            'notes' => null,
+        ], $superAdmin);
     }
 
     public function test_closed_year_is_locked(): void
@@ -235,7 +264,7 @@ class AcademicCalendarTest extends TestCase
             'closed_at' => now(),
         ]);
 
-        $service = new AcademicCalendarService();
+        $service = new AcademicCalendarService;
 
         $this->assertTrue($service->isYearClosed($year->id));
         $this->assertFalse($service->canModifyYear($year->id));
@@ -249,7 +278,7 @@ class AcademicCalendarTest extends TestCase
             'status' => 'open',
         ]);
 
-        $service = new AcademicCalendarService();
+        $service = new AcademicCalendarService;
 
         $this->assertFalse($service->isYearClosed($year->id));
         $this->assertTrue($service->canModifyYear($year->id));
