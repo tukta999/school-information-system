@@ -80,7 +80,6 @@ class RolePermissionSeeder extends Seeder
             'awards.students.view',
             'awards.students.manage-own',
             'awards.school.view',
-            'awards.school.manage-own',
         ]);
 
         // Role: executive

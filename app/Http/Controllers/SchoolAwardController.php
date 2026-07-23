@@ -2,11 +2,8 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\ApproveSchoolAwardRequest;
-use App\Http\Requests\RejectSchoolAwardRequest;
 use App\Http\Requests\StoreAwardAttachmentRequest;
 use App\Http\Requests\StoreSchoolAwardRequest;
-use App\Http\Requests\SubmitSchoolAwardRequest;
 use App\Http\Requests\UpdateSchoolAwardRequest;
 use App\Models\AcademicYear;
 use App\Models\Attachment;
@@ -60,10 +57,6 @@ class SchoolAwardController extends Controller
             $query->where('organizational_unit_id', $request->input('organizational_unit_id'));
         }
 
-        if ($request->filled('status')) {
-            $query->where('status', $request->input('status'));
-        }
-
         if ($request->filled('date_from')) {
             $query->where('award_date', '>=', $request->input('date_from'));
         }
@@ -74,7 +67,7 @@ class SchoolAwardController extends Controller
 
         $sort = $request->input('sort', 'award_date');
         $direction = $request->input('direction', 'desc') === 'asc' ? 'asc' : 'desc';
-        $allowedSorts = ['award_date', 'title', 'award_level', 'status'];
+        $allowedSorts = ['award_date', 'title', 'award_level'];
         $query->orderBy(in_array($sort, $allowedSorts, true) ? $sort : 'award_date', $direction);
 
         $awards = $query->paginate(20)->withQueryString();
@@ -83,13 +76,13 @@ class SchoolAwardController extends Controller
             'awards' => $awards,
             'academicYears' => $academicYears,
             'selectedYear' => $academicYears->firstWhere('id', $selectedYearId),
-            'filters' => $request->only(['q', 'award_level', 'organizational_unit_id', 'status', 'date_from', 'date_to', 'sort', 'direction']),
+            'filters' => $request->only(['q', 'award_level', 'organizational_unit_id', 'date_from', 'date_to', 'sort', 'direction']),
         ]);
     }
 
     public function create(Request $request)
     {
-        $this->authorize('awards.school.manage-own');
+        $this->authorize('awards.school.manage-all');
 
         return view('awards.school.create', [
             'academicYears' => AcademicYear::validYear()->orderByDesc('year_be')->get(),
@@ -100,7 +93,7 @@ class SchoolAwardController extends Controller
     public function store(StoreSchoolAwardRequest $request)
     {
         $award = DB::transaction(function () use ($request) {
-            $award = $this->awardService->createSchoolAwardDraft(
+            $award = $this->awardService->createSchoolAward(
                 $request->user(),
                 $request->only([
                     'academic_year_id', 'title', 'category', 'competition_name', 'award_level',
@@ -115,7 +108,7 @@ class SchoolAwardController extends Controller
             return $award;
         });
 
-        return redirect()->route('awards.school.show', $award)->with('success', 'บันทึกร่างรางวัลสถานศึกษาสำเร็จ');
+        return redirect()->route('awards.school.show', $award)->with('success', 'บันทึกรางวัลสถานศึกษาสำเร็จ');
     }
 
     public function show(Request $request, Award $award)
@@ -124,7 +117,7 @@ class SchoolAwardController extends Controller
         $this->authorize('awards.school.view');
         $this->authorizeVisible($request, $award);
 
-        $award->load(['academicYear', 'organizationalUnit', 'project', 'activity', 'officialOrder', 'personnel', 'attachments.file', 'createdByUser', 'submittedByUser', 'approvedByUser', 'rejectedByUser']);
+        $award->load(['academicYear', 'organizationalUnit', 'project', 'activity', 'officialOrder', 'personnel', 'attachments.file', 'createdByUser', 'approvedByUser']);
 
         return view('awards.school.show', ['award' => $award]);
     }
@@ -132,8 +125,7 @@ class SchoolAwardController extends Controller
     public function edit(Request $request, Award $award)
     {
         abort_unless($award->isSchoolType(), 404);
-        $this->authorize('awards.school.manage-own');
-        $this->authorizeOwnerOrManageAll($request, $award, 'awards.school.manage-own', 'awards.school.manage-all');
+        $this->authorize('awards.school.manage-all');
 
         $award->load(['personnel', 'attachments.file']);
 
@@ -174,38 +166,10 @@ class SchoolAwardController extends Controller
         return redirect()->route('awards.school.index')->with('success', 'ลบรางวัลสถานศึกษาสำเร็จ');
     }
 
-    public function submit(SubmitSchoolAwardRequest $request, Award $award)
-    {
-        abort_unless($award->isSchoolType(), 404);
-
-        $this->awardService->submitSchoolAward($request->user(), $award);
-
-        return redirect()->route('awards.school.show', $award)->with('success', 'ส่งรางวัลสถานศึกษาเพื่อรออนุมัติสำเร็จ');
-    }
-
-    public function approve(ApproveSchoolAwardRequest $request, Award $award)
-    {
-        abort_unless($award->isSchoolType(), 404);
-
-        $this->awardService->approveSchoolAward($request->user(), $award);
-
-        return redirect()->route('awards.school.show', $award)->with('success', 'อนุมัติรางวัลสถานศึกษาสำเร็จ');
-    }
-
-    public function reject(RejectSchoolAwardRequest $request, Award $award)
-    {
-        abort_unless($award->isSchoolType(), 404);
-
-        $this->awardService->rejectSchoolAward($request->user(), $award, $request->input('rejection_reason'));
-
-        return redirect()->route('awards.school.show', $award)->with('success', 'ปฏิเสธรางวัลสถานศึกษาสำเร็จ');
-    }
-
     public function storeAttachment(StoreAwardAttachmentRequest $request, Award $award)
     {
         abort_unless($award->isSchoolType(), 404);
-        $this->authorizeOwnerOrManageAll($request, $award, 'awards.school.manage-own', 'awards.school.manage-all');
-        $this->assertAttachmentsEditable($request, $award);
+        $this->authorize('awards.school.manage-all');
 
         $this->fileUploadService->uploadFile(
             $request->file('file'),
@@ -225,8 +189,7 @@ class SchoolAwardController extends Controller
     {
         abort_unless($award->isSchoolType(), 404);
         abort_unless($attachment->attachable_type === Award::class && $attachment->attachable_id === $award->id, 404);
-        $this->authorizeOwnerOrManageAll($request, $award, 'awards.school.manage-own', 'awards.school.manage-all');
-        $this->assertAttachmentsEditable($request, $award);
+        $this->authorize('awards.school.manage-all');
 
         $this->fileUploadService->deleteAttachment($attachment, $request->input('reason'));
 
@@ -268,24 +231,4 @@ class SchoolAwardController extends Controller
         );
     }
 
-    private function authorizeOwnerOrManageAll(Request $request, Award $award, string $ownPermission, string $allPermission): void
-    {
-        $user = $request->user();
-
-        abort_unless(
-            $user->can($allPermission) || ($award->created_by === $user->id && $user->can($ownPermission)),
-            403,
-        );
-    }
-
-    private function assertAttachmentsEditable(Request $request, Award $award): void
-    {
-        $user = $request->user();
-
-        if ($user->can('awards.school.manage-all')) {
-            return;
-        }
-
-        abort_if(in_array($award->status, [Award::STATUS_PENDING, Award::STATUS_APPROVED], true), 403, 'รายการนี้อยู่ระหว่างการพิจารณาหรืออนุมัติแล้ว ไม่สามารถแก้ไขไฟล์แนบได้');
-    }
 }

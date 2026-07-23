@@ -50,8 +50,9 @@ class AwardFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'award_type' => Award::TYPE_SCHOOL,
-            'status' => Award::STATUS_DRAFT,
+            'status' => Award::STATUS_APPROVED,
             'published_at' => null,
+            'approved_at' => now(),
             'school_name_snapshot' => fake()->company().' School',
         ]);
     }

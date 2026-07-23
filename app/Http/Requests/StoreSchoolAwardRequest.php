@@ -10,7 +10,7 @@ class StoreSchoolAwardRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('awards.school.manage-own') || $this->user()->can('awards.school.manage-all');
+        return $this->user()->can('awards.school.manage-all');
     }
 
     public function rules(): array

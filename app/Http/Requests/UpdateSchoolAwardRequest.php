@@ -6,6 +6,6 @@ class UpdateSchoolAwardRequest extends StoreSchoolAwardRequest
 {
     public function authorize(): bool
     {
-        return $this->user()->can('awards.school.manage-own') || $this->user()->can('awards.school.manage-all');
+        return $this->user()->can('awards.school.manage-all');
     }
 }

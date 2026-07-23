@@ -84,17 +84,14 @@ Route::middleware('auth')->prefix('awards')->name('awards.')->group(function () 
 
     Route::prefix('school')->name('school.')->group(function () {
         Route::get('/', [SchoolAwardController::class, 'index'])->middleware('can:awards.school.view')->name('index');
-        Route::get('/create', [SchoolAwardController::class, 'create'])->middleware('can:awards.school.manage-own')->name('create');
-        Route::post('/', [SchoolAwardController::class, 'store'])->middleware('can:awards.school.manage-own')->name('store');
+        Route::get('/create', [SchoolAwardController::class, 'create'])->middleware('can:awards.school.manage-all')->name('create');
+        Route::post('/', [SchoolAwardController::class, 'store'])->middleware('can:awards.school.manage-all')->name('store');
         Route::get('/{award}', [SchoolAwardController::class, 'show'])->middleware('can:awards.school.view')->name('show');
-        Route::get('/{award}/edit', [SchoolAwardController::class, 'edit'])->middleware('can:awards.school.manage-own')->name('edit');
-        Route::put('/{award}', [SchoolAwardController::class, 'update'])->middleware('can:awards.school.manage-own')->name('update');
-        Route::delete('/{award}', [SchoolAwardController::class, 'destroy'])->middleware('can:awards.school.manage-own')->name('destroy');
-        Route::post('/{award}/submit', [SchoolAwardController::class, 'submit'])->middleware('can:awards.school.manage-own')->name('submit');
-        Route::post('/{award}/approve', [SchoolAwardController::class, 'approve'])->middleware('can:awards.school.approve')->name('approve');
-        Route::post('/{award}/reject', [SchoolAwardController::class, 'reject'])->middleware('can:awards.school.approve')->name('reject');
-        Route::post('/{award}/attachments', [SchoolAwardController::class, 'storeAttachment'])->middleware('can:awards.school.manage-own')->name('attachments.store');
-        Route::delete('/{award}/attachments/{attachment}', [SchoolAwardController::class, 'destroyAttachment'])->middleware('can:awards.school.manage-own')->name('attachments.destroy');
+        Route::get('/{award}/edit', [SchoolAwardController::class, 'edit'])->middleware('can:awards.school.manage-all')->name('edit');
+        Route::put('/{award}', [SchoolAwardController::class, 'update'])->middleware('can:awards.school.manage-all')->name('update');
+        Route::delete('/{award}', [SchoolAwardController::class, 'destroy'])->middleware('can:awards.school.manage-all')->name('destroy');
+        Route::post('/{award}/attachments', [SchoolAwardController::class, 'storeAttachment'])->middleware('can:awards.school.manage-all')->name('attachments.store');
+        Route::delete('/{award}/attachments/{attachment}', [SchoolAwardController::class, 'destroyAttachment'])->middleware('can:awards.school.manage-all')->name('attachments.destroy');
         Route::get('/{award}/attachments/{attachment}/download', [SchoolAwardController::class, 'downloadAttachment'])->middleware('can:awards.school.view')->name('attachments.download');
     });
 });

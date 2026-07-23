@@ -80,16 +80,18 @@ class AwardService
         });
     }
 
-    public function createSchoolAwardDraft(User $actor, array $data, array $personnelEntries = []): Award
+    public function createSchoolAward(User $actor, array $data, array $personnelEntries = []): Award
     {
-        $this->authorizeCanCreate($actor, 'awards.school.manage-own', 'awards.school.manage-all');
+        $this->authorizeSchoolAwardManager($actor);
         $this->assertCanEnter($actor, (int) $data['academic_year_id'], self::MODULE_SCHOOL_AWARDS);
 
         return DB::transaction(function () use ($data, $personnelEntries, $actor) {
             $award = Award::create([
                 ...$data,
                 'award_type' => Award::TYPE_SCHOOL,
-                'status' => Award::STATUS_DRAFT,
+                'status' => Award::STATUS_APPROVED,
+                'approved_at' => now(),
+                'approved_by' => $actor->id,
                 'created_by' => $actor->id,
                 'updated_by' => $actor->id,
             ]);
@@ -102,13 +104,15 @@ class AwardService
 
     public function updateSchoolAward(User $actor, Award $award, array $data, array $personnelEntries = []): Award
     {
-        $this->authorizeOwnerOrManageAll($actor, $award, 'awards.school.manage-own', 'awards.school.manage-all');
-        $this->assertEditableByOwner($actor, $award, 'awards.school.manage-all');
+        $this->authorizeSchoolAwardManager($actor);
         $this->assertCanEnter($actor, (int) ($data['academic_year_id'] ?? $award->academic_year_id), self::MODULE_SCHOOL_AWARDS);
 
         return DB::transaction(function () use ($award, $data, $personnelEntries, $actor) {
             $award->update([
                 ...$data,
+                'status' => Award::STATUS_APPROVED,
+                'approved_at' => $award->approved_at ?? now(),
+                'approved_by' => $award->approved_by ?? $actor->id,
                 'updated_by' => $actor->id,
             ]);
 
@@ -120,83 +124,11 @@ class AwardService
 
     public function deleteSchoolAward(User $actor, Award $award): void
     {
-        $this->authorizeOwnerOrManageAll($actor, $award, 'awards.school.manage-own', 'awards.school.manage-all');
-        $this->assertEditableByOwner($actor, $award, 'awards.school.manage-all');
+        $this->authorizeSchoolAwardManager($actor);
         $this->assertCanEnter($actor, $award->academic_year_id, self::MODULE_SCHOOL_AWARDS);
 
         DB::transaction(function () use ($award) {
             $award->delete();
-        });
-    }
-
-    public function submitSchoolAward(User $actor, Award $award): Award
-    {
-        $this->authorizeOwnerOrManageAll($actor, $award, 'awards.school.manage-own', 'awards.school.manage-all');
-        $this->assertCanEnter($actor, $award->academic_year_id, self::MODULE_SCHOOL_AWARDS);
-
-        if (! in_array($award->status, [Award::STATUS_DRAFT, Award::STATUS_REJECTED], true)) {
-            throw new InvalidArgumentException('Only a draft or rejected school award can be submitted.');
-        }
-
-        return DB::transaction(function () use ($award, $actor) {
-            $award->update([
-                'status' => Award::STATUS_PENDING,
-                'submitted_at' => now(),
-                'submitted_by' => $actor->id,
-                'rejected_at' => null,
-                'rejected_by' => null,
-                'rejection_reason' => null,
-                'updated_by' => $actor->id,
-            ]);
-
-            return $award;
-        });
-    }
-
-    public function approveSchoolAward(User $actor, Award $award): Award
-    {
-        $this->authorizeReviewer($actor);
-        $this->assertCanReview($actor, $award->academic_year_id, self::MODULE_SCHOOL_AWARDS);
-
-        if ($award->status !== Award::STATUS_PENDING) {
-            throw new InvalidArgumentException('Only a pending school award can be approved.');
-        }
-
-        return DB::transaction(function () use ($award, $actor) {
-            $award->update([
-                'status' => Award::STATUS_APPROVED,
-                'approved_at' => now(),
-                'approved_by' => $actor->id,
-                'updated_by' => $actor->id,
-            ]);
-
-            return $award;
-        });
-    }
-
-    public function rejectSchoolAward(User $actor, Award $award, string $reason): Award
-    {
-        $this->authorizeReviewer($actor);
-        $this->assertCanReview($actor, $award->academic_year_id, self::MODULE_SCHOOL_AWARDS);
-
-        if (empty($reason)) {
-            throw new InvalidArgumentException('A rejection reason is required.');
-        }
-
-        if ($award->status !== Award::STATUS_PENDING) {
-            throw new InvalidArgumentException('Only a pending school award can be rejected.');
-        }
-
-        return DB::transaction(function () use ($award, $actor, $reason) {
-            $award->update([
-                'status' => Award::STATUS_REJECTED,
-                'rejected_at' => now(),
-                'rejected_by' => $actor->id,
-                'rejection_reason' => $reason,
-                'updated_by' => $actor->id,
-            ]);
-
-            return $award;
         });
     }
 
@@ -277,22 +209,13 @@ class AwardService
         throw new InvalidArgumentException('You do not have permission to manage this award.');
     }
 
-    private function assertEditableByOwner(User $actor, Award $award, string $allPermission): void
+    private function authorizeSchoolAwardManager(User $actor): void
     {
-        if ($actor->can($allPermission)) {
+        if ($actor->can('awards.school.manage-all')) {
             return;
         }
 
-        if (in_array($award->status, [Award::STATUS_PENDING, Award::STATUS_APPROVED], true)) {
-            throw new InvalidArgumentException('A pending or approved school award is read-only for its owner.');
-        }
-    }
-
-    private function authorizeReviewer(User $actor): void
-    {
-        if (! $actor->can('awards.school.approve')) {
-            throw new InvalidArgumentException('You do not have permission to review school awards.');
-        }
+        throw new InvalidArgumentException('You do not have permission to manage school awards.');
     }
 
     private function assertCanEnter(User $actor, int $academicYearId, string $module): void
@@ -302,10 +225,4 @@ class AwardService
         }
     }
 
-    private function assertCanReview(User $actor, int $academicYearId, string $module): void
-    {
-        if (! $this->academicCalendarService->canReviewHistoricalData($actor, $academicYearId, null, $module)) {
-            throw new InvalidArgumentException('This award cannot be reviewed for the given academic year.');
-        }
-    }
 }
