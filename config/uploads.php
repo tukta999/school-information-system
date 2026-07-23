@@ -13,7 +13,7 @@ return [
 
     'allowed_extensions' => [
         'image' => ['jpg', 'jpeg', 'png', 'webp'],
-        'document' => ['pdf', 'doc', 'docx'],
+        'document' => ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'],
         'certificate' => ['jpg', 'jpeg', 'png', 'webp', 'pdf', 'doc', 'docx'],
         'video' => ['mp4'],
     ],
@@ -25,6 +25,9 @@ return [
             'image/webp',
         ],
         'document' => [
+            'image/jpeg',
+            'image/png',
+            'image/webp',
             'application/pdf',
             'application/msword',
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -69,6 +72,7 @@ return [
 
     'max_size_mb' => [
         'image' => 5,
+        'document_image' => 10,
         'pdf' => 20,
         'word' => 10,
         'certificate' => 10,

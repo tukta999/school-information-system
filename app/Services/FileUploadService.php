@@ -36,7 +36,7 @@ class FileUploadService
         $this->validateAttachmentLimits($attachable, $category, $isCover);
         $this->checkClosedYearPermission($attachable, 'upload', $reason);
 
-        return DB::transaction(function () use ($file, $category, $attachable, $title, $isPublic, $isCover, $sortOrder, $reason) {
+        $persist = function () use ($file, $category, $attachable, $title, $isPublic, $isCover, $sortOrder, $reason) {
             $fileModel = $this->storeFile($file, $category);
 
             if ($isCover) {
@@ -48,14 +48,20 @@ class FileUploadService
             $this->dispatchClosedYearEvent($attachable, 'upload', $attachment->id, $reason);
 
             return $attachment;
-        });
+        };
+
+        if (DB::transactionLevel() > 0) {
+            return $persist();
+        }
+
+        return DB::transaction($persist);
     }
 
     private function validateCategory(string $category): void
     {
         $allowedCategories = array_keys(config('uploads.allowed_extensions'));
 
-        if (!in_array($category, $allowedCategories)) {
+        if (! in_array($category, $allowedCategories, true)) {
             throw new InvalidArgumentException("Invalid category: {$category}");
         }
     }
@@ -68,11 +74,11 @@ class FileUploadService
         $allowedExtensions = config("uploads.allowed_extensions.{$category}", []);
         $allowedMimeTypes = config("uploads.allowed_mime_types.{$category}", []);
 
-        if (!in_array($extension, $allowedExtensions)) {
+        if (! in_array($extension, $allowedExtensions, true)) {
             throw new InvalidArgumentException("File extension '{$extension}' is not allowed for category '{$category}'.");
         }
 
-        if (!in_array($mimeType, $allowedMimeTypes)) {
+        if (! in_array($mimeType, $allowedMimeTypes, true)) {
             throw new InvalidArgumentException("MIME type '{$mimeType}' is not allowed for category '{$category}'.");
         }
 
@@ -86,6 +92,7 @@ class FileUploadService
         $maxSize = match ($category) {
             'image' => config('uploads.max_size_mb.image'),
             'document' => match ($extension) {
+                'jpg', 'jpeg', 'png', 'webp' => config('uploads.max_size_mb.document_image'),
                 'pdf' => config('uploads.max_size_mb.pdf'),
                 'doc', 'docx' => config('uploads.max_size_mb.word'),
                 default => 0,
@@ -103,7 +110,7 @@ class FileUploadService
     private function validateAttachmentLimits($attachable, string $category, bool $isCover): void
     {
         if ($isCover && $category !== 'image') {
-            throw new InvalidArgumentException("Only images can be set as cover.");
+            throw new InvalidArgumentException('Only images can be set as cover.');
         }
 
         $existingCount = $attachable->attachments()->where('category', $category)->count();
@@ -120,13 +127,13 @@ class FileUploadService
         $extension = strtolower($file->getClientOriginalExtension());
         $filename = "{$uuid}.{$extension}";
         $directory = $this->getDirectoryForCategory($category);
-        $path = "{$directory}/{$filename}";
-
         $storedPath = $file->storeAs($directory, $filename, $this->disk);
 
-        if (!$storedPath) {
+        if (! $storedPath) {
             throw new \RuntimeException('Failed to store file.');
         }
+
+        $this->deleteOnRollback($storedPath);
 
         $fullPath = Storage::disk($this->disk)->path($storedPath);
         $checksum = hash_file('sha256', $fullPath);
@@ -134,6 +141,10 @@ class FileUploadService
         $thumbnailPath = null;
         if ($category === 'image' && $this->canGenerateThumbnail()) {
             $thumbnailPath = $this->generateThumbnail($fullPath, $directory, $uuid, $extension);
+
+            if ($thumbnailPath) {
+                $this->deleteOnRollback($thumbnailPath);
+            }
         }
 
         return File::create([
@@ -148,6 +159,15 @@ class FileUploadService
             'checksum_sha256' => $checksum,
             'uploaded_by' => auth()->id(),
         ]);
+    }
+
+    private function deleteOnRollback(string $path): void
+    {
+        $disk = $this->disk;
+
+        DB::connection()->afterRollBack(
+            fn () => Storage::disk($disk)->delete($path)
+        );
     }
 
     private function getDirectoryForCategory(string $category): string
@@ -187,6 +207,10 @@ class FileUploadService
 
             return $thumbnailPath;
         } catch (\Exception $e) {
+            if (isset($thumbnailPath)) {
+                Storage::disk($this->disk)->delete($thumbnailPath);
+            }
+
             return null;
         }
     }
@@ -283,7 +307,7 @@ class FileUploadService
 
             $attachment->delete();
 
-            if ($file && !$file->attachment()->exists()) {
+            if ($file && ! $file->attachment()->exists()) {
                 $file->delete();
             }
 
@@ -298,17 +322,17 @@ class FileUploadService
         $academicYear = $this->getAcademicYear($attachable);
 
         // ถ้าไม่มีปีการศึกษา (เช่น EducationRecord, ProfessionalLicense) ไม่ต้องตรวจสอบ
-        if (!$academicYear) {
+        if (! $academicYear) {
             return;
         }
 
         // ถ้าปียังไม่ปิด ไม่ต้องตรวจสอบเพิ่ม
-        if (!$academicYear->isClosed()) {
+        if (! $academicYear->isClosed()) {
             return;
         }
 
         // ตรวจสอบว่ามีสิทธิ์ override หรือไม่
-        if (!Gate::allows('academic-years.attachments.override')) {
+        if (! Gate::allows('academic-years.attachments.override')) {
             throw new InvalidArgumentException('Cannot modify attachments in a closed academic year.');
         }
 

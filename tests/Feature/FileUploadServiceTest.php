@@ -8,6 +8,7 @@ use App\Models\Project;
 use App\Services\FileUploadService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -20,7 +21,7 @@ class FileUploadServiceTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->service = new FileUploadService();
+        $this->service = new FileUploadService;
         Storage::fake('local');
     }
 
@@ -57,6 +58,18 @@ class FileUploadServiceTest extends TestCase
 
         $this->assertEquals('document', $attachment->category);
         $this->assertEquals('pdf', $attachment->file->extension);
+    }
+
+    public function test_can_upload_valid_jpg_as_document(): void
+    {
+        $project = Project::factory()->create();
+        $file = UploadedFile::fake()->image('evidence.jpg')->size(6144);
+
+        $attachment = $this->service->uploadFile($file, 'document', $project);
+
+        $this->assertEquals('document', $attachment->category);
+        $this->assertEquals('jpg', $attachment->file->extension);
+        $this->assertEquals('image/jpeg', $attachment->file->mime_type);
     }
 
     public function test_can_upload_valid_docx_document(): void
@@ -215,6 +228,16 @@ class FileUploadServiceTest extends TestCase
         $this->service->uploadFile($file, 'document', $project);
     }
 
+    public function test_document_image_size_limit_is_10mb(): void
+    {
+        $this->expectException(\InvalidArgumentException::class);
+
+        $project = Project::factory()->create();
+        $file = UploadedFile::fake()->image('large-evidence.jpg')->size(11264);
+
+        $this->service->uploadFile($file, 'document', $project);
+    }
+
     public function test_video_size_limit_is_100mb(): void
     {
         $this->expectException(\InvalidArgumentException::class);
@@ -234,6 +257,30 @@ class FileUploadServiceTest extends TestCase
 
         $this->assertNotEquals('original.jpg', basename($attachment->file->path));
         $this->assertMatchesRegularExpression('/^[0-9a-f\-]{36}\.jpg$/', basename($attachment->file->path));
+    }
+
+    public function test_physical_file_is_removed_when_outer_transaction_rolls_back(): void
+    {
+        $project = Project::factory()->create();
+
+        try {
+            DB::transaction(function () use ($project) {
+                $file = UploadedFile::fake()->image('rollback.jpg')->size(1024);
+                $attachment = $this->service->uploadFile($file, 'image', $project);
+
+                Storage::disk('local')->assertExists($attachment->file->path);
+
+                throw new \RuntimeException('Force rollback after storing the file.');
+            });
+
+            $this->fail('The transaction should have thrown an exception.');
+        } catch (\RuntimeException $exception) {
+            $this->assertSame('Force rollback after storing the file.', $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('attachments', 0);
+        $this->assertDatabaseCount('files', 0);
+        $this->assertSame([], Storage::disk('local')->allFiles());
     }
 
     public function test_file_has_correct_checksum(): void
