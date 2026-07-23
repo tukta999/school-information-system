@@ -6,6 +6,7 @@ use App\Http\Controllers\ClassGroupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HistoricalEntryWindowController;
 use App\Http\Controllers\OrganizationalUnitController;
+use App\Http\Controllers\PositionController;
 use App\Http\Controllers\SchoolAwardController;
 use App\Http\Controllers\SchoolController;
 use App\Http\Controllers\StudentAwardController;
@@ -137,6 +138,18 @@ Route::middleware(['auth', 'can:organizational-units.manage'])
         Route::get('/{organizationalUnit}/edit', [OrganizationalUnitController::class, 'edit'])->name('edit');
         Route::put('/{organizationalUnit}', [OrganizationalUnitController::class, 'update'])->name('update');
         Route::patch('/{organizationalUnit}/toggle-active', [OrganizationalUnitController::class, 'toggleActive'])->name('toggle-active');
+    });
+
+Route::middleware(['auth', 'can:positions.manage'])
+    ->prefix('settings/positions')
+    ->name('settings.positions.')
+    ->group(function () {
+        Route::get('/', [PositionController::class, 'index'])->name('index');
+        Route::get('/create', [PositionController::class, 'create'])->name('create');
+        Route::post('/', [PositionController::class, 'store'])->name('store');
+        Route::get('/{position}/edit', [PositionController::class, 'edit'])->name('edit');
+        Route::put('/{position}', [PositionController::class, 'update'])->name('update');
+        Route::patch('/{position}/toggle-active', [PositionController::class, 'toggleActive'])->name('toggle-active');
     });
 
 Route::middleware(['auth', 'can:academic-years.manage'])

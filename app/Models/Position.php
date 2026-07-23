@@ -19,6 +19,24 @@ class Position extends Model
 {
     use HasFactory;
 
+    public const TYPE_TEACHER = 'teacher';
+
+    public const TYPE_ADMINISTRATOR = 'administrator';
+
+    public const TYPE_SUPPORT_STAFF = 'support_staff';
+
+    public const ALLOWED_TYPES = [
+        self::TYPE_TEACHER,
+        self::TYPE_ADMINISTRATOR,
+        self::TYPE_SUPPORT_STAFF,
+    ];
+
+    public const TYPE_LABELS = [
+        self::TYPE_TEACHER => 'สายการสอน',
+        self::TYPE_ADMINISTRATOR => 'บริหาร',
+        self::TYPE_SUPPORT_STAFF => 'สนับสนุน',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -41,5 +59,20 @@ class Position extends Model
     public function scopeOrdered($query)
     {
         return $query->orderBy('sort_order')->orderBy('name_th');
+    }
+
+    public function getPositionTypeLabelAttribute(): string
+    {
+        return self::TYPE_LABELS[$this->position_type] ?? $this->position_type;
+    }
+
+    public function getReferenceCountAttribute(): int
+    {
+        return (int) ($this->attributes['personnel_position_histories_count'] ?? 0);
+    }
+
+    public function hasReferences(): bool
+    {
+        return $this->personnelPositionHistories()->exists();
     }
 }

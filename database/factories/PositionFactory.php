@@ -14,7 +14,7 @@ class PositionFactory extends Factory
         return [
             'code' => fake()->unique()->numerify('POS-####'),
             'name_th' => fake()->randomElement(['ครู', 'รองผู้อำนวยการ', 'ผู้อำนวยการ', 'ครูชำนาญการ', 'ครูชำนาญการพิเศษ']),
-            'position_type' => fake()->randomElement(['teacher', 'administrator', 'support_staff']),
+            'position_type' => fake()->randomElement(Position::ALLOWED_TYPES),
             'is_management' => fake()->boolean(20),
             'is_active' => true,
             'sort_order' => fake()->numberBetween(0, 100),
@@ -25,7 +25,7 @@ class PositionFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'is_management' => true,
-            'position_type' => 'administrator',
+            'position_type' => Position::TYPE_ADMINISTRATOR,
         ]);
     }
 
