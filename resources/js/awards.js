@@ -262,3 +262,326 @@ function initAwardsPickers() {
 
 document.addEventListener('DOMContentLoaded', initAwardsPickers);
 
+/**
+ * FormFileQueue — จัดการคิวไฟล์ฝั่ง client สำหรับฟอร์มบันทึกรางวัล
+ * ผูกกับ <input type="file"> ที่มี data-queue, data-max, และ data-type
+ * แสดง preview ภาพหรือชื่อไฟล์ และให้ลบออกจากคิวได้ก่อน submit
+ */
+class FormFileQueue {
+    constructor(input) {
+        this.input   = input;
+        this.queueId = input.dataset.queue;
+        this.max     = parseInt(input.dataset.max, 10) || 10;
+        this.type    = input.dataset.type || 'image'; // 'image' | 'doc' | 'video'
+        this.queueEl = document.getElementById(this.queueId);
+        this.files   = []; // Array of { id, file, previewUrl? }
+        this.nextId  = 0;
+
+        if (!this.queueEl) return;
+        input.addEventListener('change', () => this.onInputChange());
+    }
+
+    onInputChange() {
+        const chosen = Array.from(this.input.files);
+        const canAdd = this.max - this.files.length;
+        const toAdd  = chosen.slice(0, canAdd);
+
+        toAdd.forEach(file => {
+            const entry = { id: this.nextId++, file };
+            if (this.type === 'image') {
+                entry.previewUrl = URL.createObjectURL(file);
+            }
+            this.files.push(entry);
+        });
+
+        this.input.value = '';
+        this.syncToInput();
+        this.render();
+    }
+
+    remove(id) {
+        const idx = this.files.findIndex(f => f.id === id);
+        if (idx === -1) return;
+        if (this.files[idx].previewUrl) URL.revokeObjectURL(this.files[idx].previewUrl);
+        this.files.splice(idx, 1);
+        this.syncToInput();
+        this.render();
+    }
+
+    syncToInput() {
+        const dt = new DataTransfer();
+        this.files.forEach(entry => dt.items.add(entry.file));
+        this.input.files = dt.files;
+    }
+
+    render() {
+        this.queueEl.innerHTML = '';
+        if (this.files.length === 0) return;
+
+        if (this.type === 'image') {
+            this.renderImages();
+        } else {
+            this.renderFileList();
+        }
+    }
+
+    renderImages() {
+        const row = document.createElement('div');
+        row.className = 'row g-2';
+
+        this.files.forEach(entry => {
+            const col = document.createElement('div');
+            col.className = 'col-6 col-sm-4 col-md-3 col-lg-2';
+            col.innerHTML = `
+                <div class="position-relative border rounded overflow-hidden" style="aspect-ratio:1">
+                    <img class="w-100 h-100 object-fit-cover">
+                    <button type="button"
+                        class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 p-0 lh-1"
+                        style="width:1.5rem;height:1.5rem" aria-label="ลบ">
+                        <i class="bi bi-x"></i>
+                    </button>
+                    <div class="position-absolute bottom-0 start-0 end-0 bg-white bg-opacity-75
+                                text-center small text-truncate px-1" data-file-name></div>
+                </div>
+            `;
+
+            const image = col.querySelector('img');
+            image.src = entry.previewUrl;
+            image.alt = entry.file.name;
+
+            const fileName = col.querySelector('[data-file-name]');
+            fileName.title = entry.file.name;
+            fileName.textContent = entry.file.name;
+
+            col.querySelector('button').addEventListener('click', () => this.remove(entry.id));
+            row.appendChild(col);
+        });
+
+        this.queueEl.appendChild(row);
+    }
+
+    renderFileList() {
+        const ul = document.createElement('ul');
+        ul.className = 'list-group';
+
+        this.files.forEach(entry => {
+            const li = document.createElement('li');
+            li.className = 'list-group-item d-flex align-items-center justify-content-between gap-2';
+            const sizeMb = (entry.file.size / 1024 / 1024).toFixed(2);
+            li.innerHTML = `
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                    <i class="bi text-secondary flex-shrink-0" data-file-icon></i>
+                    <span class="text-truncate" data-file-name></span>
+                    <span class="text-muted small flex-shrink-0" data-file-size></span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0" aria-label="ลบ">
+                    <i class="bi bi-x"></i>
+                </button>
+            `;
+
+            li.querySelector('[data-file-icon]').classList.add(this.type === 'video' ? 'bi-film' : 'bi-file-earmark-text');
+            li.querySelector('[data-file-name]').textContent = entry.file.name;
+            li.querySelector('[data-file-size]').textContent = `${sizeMb} MB`;
+
+            li.querySelector('button').addEventListener('click', () => this.remove(entry.id));
+            ul.appendChild(li);
+        });
+
+        this.queueEl.appendChild(ul);
+    }
+}
+
+function initFormFileQueues() {
+    document.querySelectorAll('input[type="file"][data-queue]').forEach(input => {
+        new FormFileQueue(input);
+    });
+}
+
+function initSubmitLoadingForms() {
+    document.querySelectorAll('form[data-submit-loading]').forEach(form => {
+        form.addEventListener('submit', () => {
+            const button = form.querySelector('[data-submit-button]');
+            if (!button) return;
+
+            button.disabled = true;
+            form.querySelector('[data-submit-label]')?.classList.add('d-none');
+            form.querySelector('[data-submit-spinner]')?.classList.remove('d-none');
+        });
+    });
+}
+
+/**
+ * StudentAwardSearch — auto-search พร้อม debounce, AbortController และ History API
+ * ผูกกับ #studentAwardSearchRoot ที่มี data-search-url
+ */
+export class StudentAwardSearch {
+    constructor(root) {
+        this.searchUrl  = root.dataset.searchUrl;
+        this.form       = document.getElementById('studentAwardFilterForm');
+        this.container  = document.getElementById('awardsTableContainer');
+        this.statusEl   = document.getElementById('searchStatusMessage');
+        this.queryInput = document.getElementById('filterQuery');
+        this.clearBtn   = document.getElementById('clearQueryBtn');
+        this.controller = null;
+        this.fieldMap   = {
+            q:                      'filterQuery',
+            academic_year_id:       'filterAcademicYear',
+            organizational_unit_id: 'filterOrgUnit',
+            award_level:             'filterAwardLevel',
+            per_page:                'filterPerPage',
+        };
+
+        if (!this.form || !this.container) return;
+
+        this.defaultValues = Object.fromEntries(
+            Object.entries(this.fieldMap).map(([param, id]) => [
+                param,
+                document.getElementById(id)?.value ?? '',
+            ]),
+        );
+
+        this._bindEvents();
+        this._syncClearBtn();
+    }
+
+    _bindEvents() {
+        const debouncedSearch = debounce(() => this.search(1), 450);
+
+        this.queryInput?.addEventListener('input', () => {
+            this._syncClearBtn();
+            debouncedSearch();
+        });
+
+        this.form.addEventListener('submit', event => {
+            event.preventDefault();
+            this.search(1);
+        });
+
+        // ปุ่มล้างคำค้น
+        this.clearBtn?.addEventListener('click', () => {
+            if (this.queryInput) this.queryInput.value = '';
+            this._syncClearBtn();
+            this.search(1);
+        });
+
+        // Dropdown — ค้นหาทันที
+        ['filterAcademicYear', 'filterOrgUnit', 'filterAwardLevel', 'filterPerPage'].forEach(id => {
+            document.getElementById(id)?.addEventListener('change', () => this.search(1));
+        });
+
+        // Intercept pagination clicks (event delegation)
+        this.container.addEventListener('click', e => {
+            const link = e.target.closest('.pagination a[href]');
+            if (!link) return;
+            e.preventDefault();
+            const url = new URL(link.href, window.location.href);
+            const page = parseInt(url.searchParams.get('page') || '1', 10);
+            this.search(page);
+        });
+
+        // ปุ่ม ล้างตัวกรอง — ปล่อยให้ navigate ปกติ (ไม่ intercept)
+
+        // Browser back/forward
+        window.addEventListener('popstate', () => this._loadFromUrl());
+    }
+
+    _syncClearBtn() {
+        if (!this.clearBtn || !this.queryInput) return;
+        const hasValue = this.queryInput.value.length > 0;
+        this.clearBtn.classList.toggle('d-none', !hasValue);
+    }
+
+    _setStatus(message, isError = false) {
+        if (!this.statusEl) return;
+
+        this.statusEl.textContent = message;
+        this.statusEl.classList.toggle('d-none', message === '');
+        this.statusEl.classList.toggle('text-danger', isError);
+        this.statusEl.classList.toggle('text-muted', !isError);
+    }
+
+    _buildParams(page) {
+        const fd     = new FormData(this.form);
+        const params = new URLSearchParams();
+        for (const [key, val] of fd.entries()) {
+            if (val !== '') params.set(key, val);
+        }
+        if (page > 1) {
+            params.set('page', String(page));
+        } else {
+            params.delete('page');
+        }
+        return params;
+    }
+
+    _buildUrl(params) {
+        const url = new URL(this.searchUrl, window.location.href);
+        url.search = params.toString();
+
+        return `${url.pathname}${url.search}`;
+    }
+
+    async search(page = 1, updateHistory = true) {
+        // ยกเลิก request ก่อนหน้า
+        if (this.controller) this.controller.abort();
+        this.controller = new AbortController();
+
+        const params = this._buildParams(page);
+        const newUrl = this._buildUrl(params);
+        const currentUrl = `${window.location.pathname}${window.location.search}`;
+        if (updateHistory && newUrl !== currentUrl) {
+            window.history.pushState({ page }, '', newUrl);
+        }
+
+        this._setStatus('กำลังค้นหา...');
+
+        try {
+            const res = await fetch(newUrl, {
+                headers: {
+                    'Accept':           'application/json',
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                signal: this.controller.signal,
+            });
+
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
+            const data = await res.json();
+            this.container.innerHTML = data.html;
+            this._setStatus('');
+        } catch (err) {
+            if (err.name === 'AbortError') return;
+            this._setStatus('เกิดข้อผิดพลาดในการค้นหา กรุณาลองใหม่อีกครั้ง', true);
+        }
+    }
+
+    _loadFromUrl() {
+        const params = new URLSearchParams(window.location.search);
+
+        // อัปเดตค่า form fields ให้ตรงกับ URL
+        Object.entries(this.fieldMap).forEach(([param, id]) => {
+            const el = document.getElementById(id);
+            if (!el) return;
+
+            const value = params.has(param) ? params.get(param) : this.defaultValues[param];
+            const hasOption = !el.options || Array.from(el.options).some(option => option.value === value);
+            el.value = hasOption ? value : this.defaultValues[param];
+        });
+        this._syncClearBtn();
+
+        const requestedPage = parseInt(params.get('page') || '1', 10);
+        const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
+        this.search(page, false);
+    }
+}
+
+function initStudentAwardSearch() {
+    const root = document.getElementById('studentAwardSearchRoot');
+    if (root) new StudentAwardSearch(root);
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initFormFileQueues();
+    initSubmitLoadingForms();
+    initStudentAwardSearch();
+});

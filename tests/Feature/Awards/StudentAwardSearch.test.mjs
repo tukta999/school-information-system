@@ -1,0 +1,163 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+const elements = new Map();
+
+globalThis.document = {
+    addEventListener() {},
+    getElementById(id) {
+        return elements.get(id) ?? null;
+    },
+    querySelectorAll() {
+        return [];
+    },
+};
+
+globalThis.window = {
+    addEventListener() {},
+    history: {
+        pushState() {},
+    },
+    location: {
+        href: 'http://localhost/awards/students',
+        pathname: '/awards/students',
+        search: '',
+    },
+};
+
+const { StudentAwardSearch } = await import('../../../resources/js/awards.js');
+
+function fakeClassList(initial = []) {
+    const classes = new Set(initial);
+
+    return {
+        contains(name) {
+            return classes.has(name);
+        },
+        toggle(name, force) {
+            const enabled = force ?? !classes.has(name);
+            if (enabled) {
+                classes.add(name);
+            } else {
+                classes.delete(name);
+            }
+            return enabled;
+        },
+    };
+}
+
+function fakeElement(value = '', options = null) {
+    const handlers = {};
+
+    return {
+        value,
+        ...(options ? { options: options.map(option => ({ value: option })) } : {}),
+        classList: fakeClassList(),
+        handlers,
+        addEventListener(type, handler) {
+            handlers[type] = handler;
+        },
+    };
+}
+
+function makeSearch() {
+    elements.clear();
+    window.location.href = 'http://localhost/awards/students';
+    window.location.pathname = '/awards/students';
+    window.location.search = '';
+
+    const form = fakeElement();
+    const container = fakeElement();
+    const status = fakeElement();
+    status.classList = fakeClassList(['d-none', 'text-muted']);
+    status.textContent = '';
+
+    const query = fakeElement('');
+    const clear = fakeElement();
+    const academicYear = fakeElement('10', ['all', '10', '11']);
+    const organizationalUnit = fakeElement('', ['', '20']);
+    const awardLevel = fakeElement('', ['', 'school', 'national']);
+    const perPage = fakeElement('20', ['10', '20', '50']);
+
+    elements.set('studentAwardFilterForm', form);
+    elements.set('awardsTableContainer', container);
+    elements.set('searchStatusMessage', status);
+    elements.set('filterQuery', query);
+    elements.set('clearQueryBtn', clear);
+    elements.set('filterAcademicYear', academicYear);
+    elements.set('filterOrgUnit', organizationalUnit);
+    elements.set('filterAwardLevel', awardLevel);
+    elements.set('filterPerPage', perPage);
+
+    const search = new StudentAwardSearch({
+        dataset: { searchUrl: 'http://localhost/awards/students' },
+    });
+
+    return { search, status, query, academicYear, perPage };
+}
+
+test('search status is shown, marked as an error, and cleared', () => {
+    const { search, status } = makeSearch();
+
+    search._setStatus('กำลังค้นหา...');
+    assert.equal(status.textContent, 'กำลังค้นหา...');
+    assert.equal(status.classList.contains('d-none'), false);
+    assert.equal(status.classList.contains('text-muted'), true);
+
+    search._setStatus('เกิดข้อผิดพลาด', true);
+    assert.equal(status.classList.contains('text-danger'), true);
+    assert.equal(status.classList.contains('text-muted'), false);
+
+    search._setStatus('');
+    assert.equal(status.classList.contains('d-none'), true);
+});
+
+test('a one-character query triggers the debounced search', async () => {
+    const { search, query } = makeSearch();
+    const calls = [];
+    search.search = page => calls.push(page);
+
+    query.value = 'ก';
+    query.handlers.input();
+    await new Promise(resolve => setTimeout(resolve, 500));
+
+    assert.deepEqual(calls, [1]);
+});
+
+test('loading browser history restores defaults without pushing new history', () => {
+    const { search, query, academicYear, perPage } = makeSearch();
+    const calls = [];
+    search.search = (...args) => calls.push(args);
+
+    query.value = 'ข้อมูลใหม่';
+    academicYear.value = 'all';
+    perPage.value = '50';
+
+    search._loadFromUrl();
+
+    assert.equal(query.value, '');
+    assert.equal(academicYear.value, '10');
+    assert.equal(perPage.value, '20');
+    assert.deepEqual(calls, [[1, false]]);
+});
+
+test('all academic years remains an explicit query parameter', () => {
+    const { search } = makeSearch();
+    const OriginalFormData = globalThis.FormData;
+
+    globalThis.FormData = class {
+        entries() {
+            return [
+                ['academic_year_id', 'all'],
+                ['per_page', '20'],
+            ][Symbol.iterator]();
+        }
+    };
+
+    try {
+        const params = search._buildParams(1);
+        assert.equal(params.get('academic_year_id'), 'all');
+    } finally {
+        globalThis.FormData = OriginalFormData;
+    }
+});

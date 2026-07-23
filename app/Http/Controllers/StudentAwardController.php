@@ -2,18 +2,19 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Requests\StoreAwardAttachmentRequest;
 use App\Http\Requests\StoreStudentAwardAttachmentRequest;
 use App\Http\Requests\StoreStudentAwardRequest;
 use App\Http\Requests\UpdateStudentAwardRequest;
 use App\Models\AcademicYear;
 use App\Models\Attachment;
 use App\Models\Award;
+use App\Models\OrganizationalUnit;
 use App\Models\StudentEnrollment;
 use App\Services\AcademicCalendarService;
 use App\Services\AwardService;
 use App\Services\FileUploadService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class StudentAwardController extends Controller
@@ -30,15 +31,30 @@ class StudentAwardController extends Controller
 
         $academicYears = AcademicYear::validYear()->orderByDesc('year_be')->get();
         $currentYear = $this->academicCalendarService->getCurrentYear();
-        $selectedYearId = (int) $request->input('academic_year_id', optional($currentYear)->id ?? optional($academicYears->first())->id);
+        $defaultYearId = optional($currentYear)->id ?? optional($academicYears->first())->id;
+        $requestedYear = $request->input('academic_year_id');
+        $showAllYears = $requestedYear === 'all';
+        $selectedYearId = $showAllYears ? null : (int) ($requestedYear ?: $defaultYearId);
+
+        $perPage = in_array((int) $request->input('per_page', 20), [10, 20, 50], true)
+            ? (int) $request->input('per_page', 20)
+            : 20;
 
         $query = Award::query()
             ->studentType()
-            ->forYear($selectedYearId)
             ->visibleTo($request->user())
-            ->with(['studentRecipients', 'personnel']);
+            ->with('studentRecipients');
 
-        if ($search = $request->input('q')) {
+        if ($showAllYears) {
+            $query->whereIn('academic_year_id', $academicYears->modelKeys());
+        } else {
+            $query->forYear($selectedYearId);
+        }
+
+        $rawSearch = trim((string) $request->input('q', ''));
+        if ($rawSearch !== '') {
+            // Escape LIKE wildcards so user input is treated as a literal string
+            $search = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $rawSearch);
             $query->where(function ($q) use ($search) {
                 $q->where('title', 'like', "%{$search}%")
                     ->orWhere('competition_name', 'like', "%{$search}%")
@@ -51,6 +67,9 @@ class StudentAwardController extends Controller
                     ->orWhereHas('personnel', function ($pq) use ($search) {
                         $pq->where('first_name_th', 'like', "%{$search}%")
                             ->orWhere('last_name_th', 'like', "%{$search}%");
+                    })
+                    ->orWhereHas('organizationalUnit', function ($oq) use ($search) {
+                        $oq->where('name_th', 'like', "%{$search}%");
                     });
             });
         }
@@ -63,27 +82,48 @@ class StudentAwardController extends Controller
             $query->where('organizational_unit_id', $request->input('organizational_unit_id'));
         }
 
-        if ($request->filled('date_from')) {
-            $query->where('award_date', '>=', $request->input('date_from'));
-        }
-
-        if ($request->filled('date_to')) {
-            $query->where('award_date', '<=', $request->input('date_to'));
-        }
-
         $sort = $request->input('sort', 'award_date');
         $direction = $request->input('direction', 'desc') === 'asc' ? 'asc' : 'desc';
         $allowedSorts = ['award_date', 'title', 'award_level'];
         $query->orderBy(in_array($sort, $allowedSorts, true) ? $sort : 'award_date', $direction);
 
-        $awards = $query->paginate(20)->withQueryString();
-
-        return view('awards.students.index', [
-            'awards' => $awards,
-            'academicYears' => $academicYears,
-            'selectedYear' => $academicYears->firstWhere('id', $selectedYearId),
-            'filters' => $request->only(['q', 'award_level', 'organizational_unit_id', 'date_from', 'date_to', 'sort', 'direction']),
+        $paginationParameters = $request->only([
+            'academic_year_id', 'q', 'award_level', 'organizational_unit_id',
+            'sort', 'direction', 'per_page',
         ]);
+        $awards = $query->paginate($perPage)->appends($paginationParameters);
+
+        $organizationalUnits = OrganizationalUnit::active()
+            ->orderBy('sort_order')
+            ->orderBy('name_th')
+            ->get();
+
+        $selectedYear = $selectedYearId === null
+            ? null
+            : $academicYears->firstWhere('id', $selectedYearId);
+        $filters = $request->only([
+            'q', 'award_level', 'organizational_unit_id', 'sort', 'direction', 'per_page',
+        ]);
+
+        // AJAX / JSON path: ส่ง HTML partial + pagination meta เท่านั้น
+        if ($request->expectsJson()) {
+            return response()->json([
+                'html' => view('awards.students._list', compact('awards', 'filters'))->render(),
+                'pagination' => [
+                    'total' => $awards->total(),
+                    'per_page' => $awards->perPage(),
+                    'current_page' => $awards->currentPage(),
+                    'last_page' => $awards->lastPage(),
+                    'from' => $awards->firstItem(),
+                    'to' => $awards->lastItem(),
+                ],
+            ]);
+        }
+
+        return view('awards.students.index', compact(
+            'awards', 'academicYears', 'selectedYear',
+            'organizationalUnits', 'filters', 'perPage', 'showAllYears',
+        ));
     }
 
     public function create(Request $request)
@@ -98,17 +138,22 @@ class StudentAwardController extends Controller
 
     public function store(StoreStudentAwardRequest $request)
     {
-        $award = $this->awardService->createStudentAward(
-            $request->user(),
-            $request->only([
-                'academic_year_id', 'title', 'competition_name', 'award_level',
-                'award_level_other', 'result', 'organizer', 'award_date', 'venue',
-                'organizational_unit_id', 'project_id', 'activity_id', 'official_order_id',
-                'description', 'notes',
-            ]),
-            $request->input('student_enrollment_ids'),
-            $request->input('personnel', []),
-        );
+        $award = DB::transaction(function () use ($request) {
+            $award = $this->awardService->createStudentAward(
+                $request->user(),
+                $request->only([
+                    'academic_year_id', 'title', 'competition_name', 'award_level',
+                    'award_level_other', 'result', 'organizer', 'award_date', 'venue',
+                    'organizational_unit_id', 'project_id', 'activity_id', 'official_order_id',
+                    'description', 'notes',
+                ]),
+                $request->input('student_enrollment_ids'),
+                $request->input('personnel', []),
+            );
+            $this->processStudentAwardFiles($request, $award);
+
+            return $award;
+        });
 
         return redirect()->route('awards.students.show', $award)->with('success', 'บันทึกรางวัลนักเรียนสำเร็จ');
     }
@@ -142,18 +187,21 @@ class StudentAwardController extends Controller
     {
         abort_unless($award->isStudentType(), 404);
 
-        $this->awardService->updateStudentAward(
-            $request->user(),
-            $award,
-            $request->only([
-                'academic_year_id', 'title', 'competition_name', 'award_level',
-                'award_level_other', 'result', 'organizer', 'award_date', 'venue',
-                'organizational_unit_id', 'project_id', 'activity_id', 'official_order_id',
-                'description', 'notes',
-            ]),
-            $request->input('student_enrollment_ids'),
-            $request->input('personnel', []),
-        );
+        DB::transaction(function () use ($request, $award) {
+            $this->awardService->updateStudentAward(
+                $request->user(),
+                $award,
+                $request->only([
+                    'academic_year_id', 'title', 'competition_name', 'award_level',
+                    'award_level_other', 'result', 'organizer', 'award_date', 'venue',
+                    'organizational_unit_id', 'project_id', 'activity_id', 'official_order_id',
+                    'description', 'notes',
+                ]),
+                $request->input('student_enrollment_ids'),
+                $request->input('personnel', []),
+            );
+            $this->processStudentAwardFiles($request, $award);
+        });
 
         return redirect()->route('awards.students.show', $award)->with('success', 'บันทึกการแก้ไขรางวัลนักเรียนสำเร็จ');
     }
@@ -243,6 +291,21 @@ class StudentAwardController extends Controller
         $this->authorizeVisible($request, $award);
 
         return Storage::disk($attachment->file->disk)->download($attachment->file->path, $attachment->file->original_name);
+    }
+
+    private function processStudentAwardFiles(StoreStudentAwardRequest $request, Award $award): void
+    {
+        foreach ($request->file('photos', []) as $i => $file) {
+            $this->fileUploadService->uploadFile($file, 'image', $award, sortOrder: $i);
+        }
+
+        foreach ($request->file('certificates', []) as $i => $file) {
+            $this->fileUploadService->uploadFile($file, 'certificate', $award, sortOrder: $i);
+        }
+
+        if ($request->hasFile('video')) {
+            $this->fileUploadService->uploadFile($request->file('video'), 'video', $award);
+        }
     }
 
     private function authorizeVisible(Request $request, Award $award): void
