@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Award;
+use App\Models\StudentEnrollment;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -37,6 +38,11 @@ class StoreStudentAwardRequest extends FormRequest
             'personnel' => ['nullable', 'array'],
             'personnel.*.personnel_id' => ['required', 'integer', 'distinct', 'exists:personnel,id'],
             'personnel.*.duty_role' => ['nullable', 'string', 'max:255'],
+            'photos' => ['nullable', 'array', 'max:10'],
+            'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'certificates' => ['nullable', 'array', 'max:10'],
+            'certificates.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx', 'max:10240'],
+            'video' => ['nullable', 'file', 'mimes:mp4', 'max:51200'],
         ];
     }
 
@@ -53,7 +59,7 @@ class StoreStudentAwardRequest extends FormRequest
                 return;
             }
 
-            $mismatched = \App\Models\StudentEnrollment::whereIn('id', $this->input('student_enrollment_ids'))
+            $mismatched = StudentEnrollment::whereIn('id', $this->input('student_enrollment_ids'))
                 ->where('academic_year_id', '!=', $academicYearId)
                 ->exists();
 

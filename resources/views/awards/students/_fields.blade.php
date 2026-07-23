@@ -204,8 +204,4 @@
             data-academic-year-select="#academicYearSelect"
         ></div>
     </div>
-    <div class="card-footer bg-white d-flex justify-content-end gap-2 py-3">
-        <a href="{{ $award ? route('awards.students.show', $award) : route('awards.students.index') }}" class="btn btn-outline-secondary">ยกเลิก</a>
-        <button type="submit" class="btn btn-primary">{{ $award ? 'บันทึกการแก้ไข' : 'บันทึก' }}</button>
-    </div>
 </div>

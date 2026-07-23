@@ -95,24 +95,20 @@ class Award extends Model
 
     public const ALLOWED_AWARD_LEVELS = [
         self::LEVEL_SCHOOL,
-        self::LEVEL_NETWORK,
-        self::LEVEL_DISTRICT,
         self::LEVEL_PROVINCE,
+        self::LEVEL_DISTRICT,
         self::LEVEL_REGION,
         self::LEVEL_NATIONAL,
         self::LEVEL_INTERNATIONAL,
-        self::LEVEL_OTHER,
     ];
 
     public const LEVEL_LABELS = [
         self::LEVEL_SCHOOL => 'ระดับโรงเรียน',
-        self::LEVEL_NETWORK => 'ระดับกลุ่มโรงเรียน',
-        self::LEVEL_DISTRICT => 'ระดับเขตพื้นที่การศึกษา',
         self::LEVEL_PROVINCE => 'ระดับจังหวัด',
+        self::LEVEL_DISTRICT => 'ระดับเขตพื้นที่',
         self::LEVEL_REGION => 'ระดับภาค',
         self::LEVEL_NATIONAL => 'ระดับประเทศ',
         self::LEVEL_INTERNATIONAL => 'ระดับนานาชาติ',
-        self::LEVEL_OTHER => 'อื่น ๆ',
     ];
 
     protected function casts(): array

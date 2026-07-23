@@ -36,6 +36,11 @@ class StoreSchoolAwardRequest extends FormRequest
             'personnel' => ['nullable', 'array'],
             'personnel.*.personnel_id' => ['required', 'integer', 'distinct', 'exists:personnel,id'],
             'personnel.*.duty_role' => ['nullable', 'string', 'max:255'],
+            'photos' => ['nullable', 'array', 'max:10'],
+            'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'documents' => ['nullable', 'array', 'max:5'],
+            'documents.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx', 'max:10240'],
+            'video' => ['nullable', 'file', 'mimes:mp4', 'max:51200'],
         ];
     }
 }

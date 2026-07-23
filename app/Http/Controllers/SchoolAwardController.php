@@ -15,6 +15,7 @@ use App\Services\AcademicCalendarService;
 use App\Services\AwardService;
 use App\Services\FileUploadService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
 class SchoolAwardController extends Controller
@@ -98,16 +99,21 @@ class SchoolAwardController extends Controller
 
     public function store(StoreSchoolAwardRequest $request)
     {
-        $award = $this->awardService->createSchoolAwardDraft(
-            $request->user(),
-            $request->only([
-                'academic_year_id', 'title', 'category', 'competition_name', 'award_level',
-                'award_level_other', 'result', 'organizer', 'award_date', 'venue',
-                'school_name_snapshot', 'organizational_unit_id', 'project_id', 'activity_id',
-                'official_order_id', 'description', 'notes',
-            ]),
-            $request->input('personnel', []),
-        );
+        $award = DB::transaction(function () use ($request) {
+            $award = $this->awardService->createSchoolAwardDraft(
+                $request->user(),
+                $request->only([
+                    'academic_year_id', 'title', 'category', 'competition_name', 'award_level',
+                    'award_level_other', 'result', 'organizer', 'award_date', 'venue',
+                    'school_name_snapshot', 'organizational_unit_id', 'project_id', 'activity_id',
+                    'official_order_id', 'description', 'notes',
+                ]),
+                $request->input('personnel', []),
+            );
+            $this->processSchoolAwardFiles($request, $award);
+
+            return $award;
+        });
 
         return redirect()->route('awards.school.show', $award)->with('success', 'บันทึกร่างรางวัลสถานศึกษาสำเร็จ');
     }
@@ -129,7 +135,7 @@ class SchoolAwardController extends Controller
         $this->authorize('awards.school.manage-own');
         $this->authorizeOwnerOrManageAll($request, $award, 'awards.school.manage-own', 'awards.school.manage-all');
 
-        $award->load(['personnel']);
+        $award->load(['personnel', 'attachments.file']);
 
         return view('awards.school.edit', [
             'award' => $award,
@@ -141,17 +147,20 @@ class SchoolAwardController extends Controller
     {
         abort_unless($award->isSchoolType(), 404);
 
-        $this->awardService->updateSchoolAward(
-            $request->user(),
-            $award,
-            $request->only([
-                'academic_year_id', 'title', 'category', 'competition_name', 'award_level',
-                'award_level_other', 'result', 'organizer', 'award_date', 'venue',
-                'school_name_snapshot', 'organizational_unit_id', 'project_id', 'activity_id',
-                'official_order_id', 'description', 'notes',
-            ]),
-            $request->input('personnel', []),
-        );
+        DB::transaction(function () use ($request, $award) {
+            $this->awardService->updateSchoolAward(
+                $request->user(),
+                $award,
+                $request->only([
+                    'academic_year_id', 'title', 'category', 'competition_name', 'award_level',
+                    'award_level_other', 'result', 'organizer', 'award_date', 'venue',
+                    'school_name_snapshot', 'organizational_unit_id', 'project_id', 'activity_id',
+                    'official_order_id', 'description', 'notes',
+                ]),
+                $request->input('personnel', []),
+            );
+            $this->processSchoolAwardFiles($request, $award);
+        });
 
         return redirect()->route('awards.school.show', $award)->with('success', 'บันทึกการแก้ไขรางวัลสถานศึกษาสำเร็จ');
     }
@@ -232,6 +241,21 @@ class SchoolAwardController extends Controller
         $this->authorizeVisible($request, $award);
 
         return Storage::disk($attachment->file->disk)->download($attachment->file->path, $attachment->file->original_name);
+    }
+
+    private function processSchoolAwardFiles(StoreSchoolAwardRequest $request, Award $award): void
+    {
+        foreach ($request->file('photos', []) as $i => $file) {
+            $this->fileUploadService->uploadFile($file, 'image', $award, sortOrder: $i);
+        }
+
+        foreach ($request->file('documents', []) as $i => $file) {
+            $this->fileUploadService->uploadFile($file, 'document', $award, sortOrder: $i);
+        }
+
+        if ($request->hasFile('video')) {
+            $this->fileUploadService->uploadFile($request->file('video'), 'video', $award);
+        }
     }
 
     private function authorizeVisible(Request $request, Award $award): void
