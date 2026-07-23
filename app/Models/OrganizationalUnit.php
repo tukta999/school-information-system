@@ -14,6 +14,33 @@ class OrganizationalUnit extends Model
 {
     use HasFactory;
 
+    public const TYPE_ADMINISTRATION_GROUP = 'administration_group';
+
+    public const TYPE_SUBJECT_GROUP = 'subject_group';
+
+    public const TYPE_WORK = 'work';
+
+    public const ALLOWED_TYPES = [
+        self::TYPE_ADMINISTRATION_GROUP,
+        self::TYPE_SUBJECT_GROUP,
+        self::TYPE_WORK,
+    ];
+
+    public const TYPE_LABELS = [
+        self::TYPE_ADMINISTRATION_GROUP => 'ฝ่าย',
+        self::TYPE_SUBJECT_GROUP => 'กลุ่มสาระ',
+        self::TYPE_WORK => 'งาน',
+    ];
+
+    public const REFERENCE_RELATIONS = [
+        'personnelAssignments',
+        'projectReferences',
+        'activityReferences',
+        'specialDuties',
+        'awards',
+        'historicalEntryWindowUnits',
+    ];
+
     protected function casts(): array
     {
         return [
@@ -51,9 +78,35 @@ class OrganizationalUnit extends Model
             ->withTimestamps();
     }
 
+    public function projectReferences(): BelongsToMany
+    {
+        return $this->belongsToMany(Project::class, 'project_organizational_units')
+            ->withoutGlobalScope(Scopes\AcademicYearScope::class)
+            ->withPivot('responsibility_role')
+            ->withTimestamps();
+    }
+
+    public function activityReferences(): BelongsToMany
+    {
+        return $this->belongsToMany(Activity::class, 'activity_organizational_units')
+            ->withoutGlobalScope(Scopes\AcademicYearScope::class)
+            ->withPivot('responsibility_role')
+            ->withTimestamps();
+    }
+
     public function specialDuties(): HasMany
     {
         return $this->hasMany(SpecialDuty::class);
+    }
+
+    public function awards(): HasMany
+    {
+        return $this->hasMany(Award::class);
+    }
+
+    public function historicalEntryWindowUnits(): HasMany
+    {
+        return $this->hasMany(HistoricalEntryWindowUnit::class);
     }
 
     public function scopeActive($query)
@@ -64,6 +117,31 @@ class OrganizationalUnit extends Model
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function getUnitTypeLabelAttribute(): string
+    {
+        return self::TYPE_LABELS[$this->unit_type] ?? $this->unit_type;
+    }
+
+    public function getReferenceCountAttribute(): int
+    {
+        return array_sum(array_map(function (string $relation): int {
+            $countAttribute = str($relation)->snake()->append('_count')->toString();
+
+            return (int) ($this->attributes[$countAttribute] ?? 0);
+        }, self::REFERENCE_RELATIONS));
+    }
+
+    public function hasReferences(): bool
+    {
+        foreach (self::REFERENCE_RELATIONS as $relation) {
+            if ($this->{$relation}()->exists()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     protected static function booted(): void

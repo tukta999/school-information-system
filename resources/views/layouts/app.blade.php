@@ -86,7 +86,7 @@
                     @endcan
                 @endcanany
 
-                @canany(['schools.view', 'academic-years.manage'])
+                @canany(['schools.view', 'academic-years.manage', 'organizational-units.manage'])
                     <div class="sidebar-section">การตั้งค่า</div>
                     @can('academic-years.manage')
                         <a href="{{ route('settings.academic-years.index') }}"
@@ -94,6 +94,14 @@
                            data-label="ปีการศึกษา">
                             <i class="bi bi-calendar3"></i>
                             <span class="nav-label">ปีการศึกษา</span>
+                        </a>
+                    @endcan
+                    @can('organizational-units.manage')
+                        <a href="{{ route('settings.organizational-units.index') }}"
+                           class="nav-link {{ request()->routeIs('settings.organizational-units.*') ? 'active' : '' }}"
+                           data-label="กลุ่มสาระ/งาน/ฝ่าย">
+                            <i class="bi bi-diagram-3"></i>
+                            <span class="nav-label">กลุ่มสาระ/งาน/ฝ่าย</span>
                         </a>
                     @endcan
                     @can('schools.view')

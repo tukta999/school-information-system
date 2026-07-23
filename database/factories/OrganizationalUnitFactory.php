@@ -15,7 +15,7 @@ class OrganizationalUnitFactory extends Factory
             'parent_id' => null,
             'code' => fake()->unique()->bothify('UNIT-####'),
             'name_th' => fake()->company(),
-            'unit_type' => fake()->randomElement(['subject_group', 'administration_group', 'work_group', 'work']),
+            'unit_type' => fake()->randomElement(OrganizationalUnit::ALLOWED_TYPES),
             'is_active' => true,
             'sort_order' => 0,
         ];

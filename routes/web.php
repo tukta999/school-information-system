@@ -5,6 +5,7 @@ use App\Http\Controllers\AwardPersonnelSearchController;
 use App\Http\Controllers\ClassGroupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HistoricalEntryWindowController;
+use App\Http\Controllers\OrganizationalUnitController;
 use App\Http\Controllers\SchoolAwardController;
 use App\Http\Controllers\SchoolController;
 use App\Http\Controllers\StudentAwardController;
@@ -109,6 +110,34 @@ Route::middleware('auth')->prefix('settings/schools')->name('settings.schools.')
     Route::post('/{school}/set-default', [SchoolController::class, 'setDefault'])->middleware('can:schools.manage')->name('set-default');
     Route::patch('/{school}/toggle-active', [SchoolController::class, 'toggleActive'])->middleware('can:schools.manage')->name('toggle-active');
 });
+
+Route::middleware(['auth', 'can:organizational-units.manage'])
+    ->prefix('settings/organizational-units')
+    ->name('settings.organizational-units.')
+    ->group(function () {
+        Route::get('/', [OrganizationalUnitController::class, 'index'])->name('index');
+        Route::get('/create', [OrganizationalUnitController::class, 'create'])->name('create');
+        Route::post('/', [OrganizationalUnitController::class, 'store'])->name('store');
+
+        Route::prefix('import')->name('import.')->group(function () {
+            Route::get('/', [OrganizationalUnitController::class, 'importCreate'])->name('create');
+            Route::get('/template', [OrganizationalUnitController::class, 'importTemplate'])->name('template');
+            Route::post('/preview', [OrganizationalUnitController::class, 'importUpload'])->name('upload');
+            Route::get('/preview/{token}', [OrganizationalUnitController::class, 'importPreview'])
+                ->where('token', '[A-Za-z0-9]{40}')
+                ->name('preview');
+            Route::post('/preview/{token}/confirm', [OrganizationalUnitController::class, 'importConfirm'])
+                ->where('token', '[A-Za-z0-9]{40}')
+                ->name('confirm');
+            Route::delete('/preview/{token}', [OrganizationalUnitController::class, 'importCancel'])
+                ->where('token', '[A-Za-z0-9]{40}')
+                ->name('cancel');
+        });
+
+        Route::get('/{organizationalUnit}/edit', [OrganizationalUnitController::class, 'edit'])->name('edit');
+        Route::put('/{organizationalUnit}', [OrganizationalUnitController::class, 'update'])->name('update');
+        Route::patch('/{organizationalUnit}/toggle-active', [OrganizationalUnitController::class, 'toggleActive'])->name('toggle-active');
+    });
 
 Route::middleware(['auth', 'can:academic-years.manage'])
     ->prefix('settings/academic-years')
