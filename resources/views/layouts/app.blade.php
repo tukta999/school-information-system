@@ -86,7 +86,7 @@
                     @endcan
                 @endcanany
 
-                @canany(['schools.view', 'academic-years.manage', 'organizational-units.manage', 'positions.manage'])
+                @canany(['schools.view', 'academic-years.manage', 'organizational-units.manage', 'positions.manage', 'academic-ranks.manage'])
                     <div class="sidebar-section">การตั้งค่า</div>
                     @can('academic-years.manage')
                         <a href="{{ route('settings.academic-years.index') }}"
@@ -110,6 +110,14 @@
                            data-label="ข้อมูลตำแหน่ง">
                             <i class="bi bi-person-badge"></i>
                             <span class="nav-label">ข้อมูลตำแหน่ง</span>
+                        </a>
+                    @endcan
+                    @can('academic-ranks.manage')
+                        <a href="{{ route('settings.academic-ranks.index') }}"
+                           class="nav-link {{ request()->routeIs('settings.academic-ranks.*') ? 'active' : '' }}"
+                           data-label="วิทยฐานะข้าราชการ">
+                            <i class="bi bi-mortarboard"></i>
+                            <span class="nav-label">วิทยฐานะข้าราชการ</span>
                         </a>
                     @endcan
                     @can('schools.view')

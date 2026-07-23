@@ -13,7 +13,7 @@ class AcademicRankFactory extends Factory
     {
         return [
             'code' => fake()->unique()->numerify('RANK-####'),
-            'name_th' => fake()->randomElement(['ครูผู้ช่วย', 'ครู คศ.1', 'ครู คศ.2', 'ครู คศ.3', 'ครูเชี่ยวชาญ']),
+            'name_th' => fake()->randomElement(['ชำนาญการ', 'ชำนาญการพิเศษ', 'เชี่ยวชาญ', 'เชี่ยวชาญพิเศษ']),
             'rank_order' => fake()->numberBetween(0, 100),
             'is_active' => true,
         ];

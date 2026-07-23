@@ -39,4 +39,14 @@ class AcademicRank extends Model
     {
         return $query->orderBy('rank_order')->orderBy('name_th');
     }
+
+    public function getReferenceCountAttribute(): int
+    {
+        return (int) ($this->attributes['personnel_rank_histories_count'] ?? 0);
+    }
+
+    public function hasReferences(): bool
+    {
+        return $this->personnelRankHistories()->exists();
+    }
 }

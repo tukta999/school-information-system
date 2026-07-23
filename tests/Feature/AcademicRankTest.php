@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\AcademicRank;
 use App\Models\Personnel;
 use App\Models\PersonnelRankHistory;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -15,7 +16,7 @@ class AcademicRankTest extends TestCase
     public function test_personnel_can_have_rank_history(): void
     {
         $personnel = Personnel::factory()->create();
-        $rank = AcademicRank::factory()->create(['name_th' => 'ครูผู้ช่วย']);
+        $rank = AcademicRank::factory()->create(['name_th' => 'ชำนาญการ']);
 
         $history = PersonnelRankHistory::create([
             'personnel_id' => $personnel->id,
@@ -31,8 +32,8 @@ class AcademicRankTest extends TestCase
     public function test_current_academic_rank_is_latest_effective(): void
     {
         $personnel = Personnel::factory()->create();
-        $rank1 = AcademicRank::factory()->create(['name_th' => 'ครูผู้ช่วย', 'rank_order' => 1]);
-        $rank2 = AcademicRank::factory()->create(['name_th' => 'ครู คศ.1', 'rank_order' => 2]);
+        $rank1 = AcademicRank::factory()->create(['name_th' => 'ชำนาญการ', 'rank_order' => 1]);
+        $rank2 = AcademicRank::factory()->create(['name_th' => 'ชำนาญการพิเศษ', 'rank_order' => 2]);
 
         PersonnelRankHistory::create([
             'personnel_id' => $personnel->id,
@@ -55,8 +56,8 @@ class AcademicRankTest extends TestCase
     public function test_future_rank_is_not_current(): void
     {
         $personnel = Personnel::factory()->create();
-        $rank1 = AcademicRank::factory()->create(['name_th' => 'ครูผู้ช่วย']);
-        $rank2 = AcademicRank::factory()->create(['name_th' => 'ครู คศ.1']);
+        $rank1 = AcademicRank::factory()->create(['name_th' => 'ชำนาญการ']);
+        $rank2 = AcademicRank::factory()->create(['name_th' => 'ชำนาญการพิเศษ']);
 
         PersonnelRankHistory::create([
             'personnel_id' => $personnel->id,
@@ -75,23 +76,24 @@ class AcademicRankTest extends TestCase
         $this->assertEquals($rank1->id, $currentRank->academic_rank_id);
     }
 
-    public function test_rank_history_prevents_duplicate_combination(): void
+    public function test_personnel_cannot_have_multiple_ranks_on_the_same_effective_date(): void
     {
-        $this->expectException(\Illuminate\Database\UniqueConstraintViolationException::class);
+        $this->expectException(UniqueConstraintViolationException::class);
 
         $personnel = Personnel::factory()->create();
-        $rank = AcademicRank::factory()->create();
+        $rank1 = AcademicRank::factory()->create();
+        $rank2 = AcademicRank::factory()->create();
         $effectiveDate = now()->subYear();
 
         PersonnelRankHistory::create([
             'personnel_id' => $personnel->id,
-            'academic_rank_id' => $rank->id,
+            'academic_rank_id' => $rank1->id,
             'effective_date' => $effectiveDate,
         ]);
 
         PersonnelRankHistory::create([
             'personnel_id' => $personnel->id,
-            'academic_rank_id' => $rank->id,
+            'academic_rank_id' => $rank2->id,
             'effective_date' => $effectiveDate,
         ]);
     }

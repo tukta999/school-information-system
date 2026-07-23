@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AcademicRankController;
 use App\Http\Controllers\AcademicYearController;
 use App\Http\Controllers\AwardPersonnelSearchController;
 use App\Http\Controllers\ClassGroupController;
@@ -150,6 +151,18 @@ Route::middleware(['auth', 'can:positions.manage'])
         Route::get('/{position}/edit', [PositionController::class, 'edit'])->name('edit');
         Route::put('/{position}', [PositionController::class, 'update'])->name('update');
         Route::patch('/{position}/toggle-active', [PositionController::class, 'toggleActive'])->name('toggle-active');
+    });
+
+Route::middleware(['auth', 'can:academic-ranks.manage'])
+    ->prefix('settings/academic-ranks')
+    ->name('settings.academic-ranks.')
+    ->group(function () {
+        Route::get('/', [AcademicRankController::class, 'index'])->name('index');
+        Route::get('/create', [AcademicRankController::class, 'create'])->name('create');
+        Route::post('/', [AcademicRankController::class, 'store'])->name('store');
+        Route::get('/{academicRank}/edit', [AcademicRankController::class, 'edit'])->name('edit');
+        Route::put('/{academicRank}', [AcademicRankController::class, 'update'])->name('update');
+        Route::patch('/{academicRank}/toggle-active', [AcademicRankController::class, 'toggleActive'])->name('toggle-active');
     });
 
 Route::middleware(['auth', 'can:academic-years.manage'])
