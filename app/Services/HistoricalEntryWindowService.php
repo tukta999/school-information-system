@@ -19,19 +19,12 @@ use InvalidArgumentException;
 
 class HistoricalEntryWindowService
 {
-    public function openWindow(array $data, array $modules, array $unitIds = [], array $personnelIds = []): HistoricalEntryWindow
+    /**
+     * @param  array<int, string>  $modules  Retained for compatibility with existing callers; windows now apply globally.
+     */
+    public function openWindow(array $data, array $modules = [], array $unitIds = [], array $personnelIds = []): HistoricalEntryWindow
     {
         $this->authorizeManage();
-
-        if (empty($modules)) {
-            throw new InvalidArgumentException('At least one module must be selected for the window.');
-        }
-
-        foreach ($modules as $module) {
-            if (! in_array($module, HistoricalEntryWindow::ALLOWED_MODULES, true)) {
-                throw new InvalidArgumentException("Module '{$module}' is not in the allowlist.");
-            }
-        }
 
         $scopeType = $data['scope_type'] ?? null;
 
@@ -80,34 +73,31 @@ class HistoricalEntryWindowService
             throw new InvalidArgumentException('entry_closes_at must not be after review_closes_at.');
         }
 
-        foreach ($modules as $module) {
-            $overlappingWindow = HistoricalEntryWindow::query()
-                ->notCancelled()
-                ->forYear($year->id)
-                ->when(
-                    ! empty($data['academic_term_id']),
-                    fn ($query) => $query->where(function ($termQuery) use ($data) {
-                        $termQuery->whereNull('academic_term_id')
-                            ->orWhere('academic_term_id', $data['academic_term_id']);
-                    }),
-                )
-                ->whereHas('modules', fn ($query) => $query->where('module', $module))
-                ->where('opens_at', '<', $reviewClosesAt)
-                ->where('review_closes_at', '>', $opensAt)
-                ->exists();
+        $overlappingWindow = HistoricalEntryWindow::query()
+            ->notCancelled()
+            ->forYear($year->id)
+            ->when(
+                ! empty($data['academic_term_id']),
+                fn ($query) => $query->where(function ($termQuery) use ($data) {
+                    $termQuery->whereNull('academic_term_id')
+                        ->orWhere('academic_term_id', $data['academic_term_id']);
+                }),
+            )
+            ->where('opens_at', '<', $reviewClosesAt)
+            ->where('review_closes_at', '>', $opensAt)
+            ->exists();
 
-            if ($overlappingWindow) {
-                throw new InvalidArgumentException('An overlapping historical entry window already exists for this module.');
-            }
+        if ($overlappingWindow) {
+            throw new InvalidArgumentException('An overlapping historical entry window already exists for this academic year.');
         }
 
-        $window = DB::transaction(function () use ($data, $modules, $unitIds, $personnelIds) {
+        $window = DB::transaction(function () use ($data, $unitIds, $personnelIds) {
             $window = HistoricalEntryWindow::create([
                 ...$data,
                 'created_by' => Auth::id(),
             ]);
 
-            foreach ($modules as $module) {
+            foreach (HistoricalEntryWindow::ALLOWED_MODULES as $module) {
                 HistoricalEntryWindowModule::create([
                     'historical_entry_window_id' => $window->id,
                     'module' => $module,
@@ -220,10 +210,7 @@ class HistoricalEntryWindowService
         $query = HistoricalEntryWindow::query()
             ->notCancelled()
             ->forYear($year->id)
-            ->where('opens_at', '<=', $now)
-            ->whereHas('modules', function ($q) use ($module) {
-                $q->where('module', $module);
-            });
+            ->where('opens_at', '<=', $now);
 
         $query->where(function ($q) use ($term) {
             $q->whereNull('academic_term_id');

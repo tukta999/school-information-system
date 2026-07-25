@@ -190,7 +190,10 @@ class PersonnelPicker {
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
-            row.innerHTML = `<span>${personnelLabel(item)}</span>`;
+
+            const label = document.createElement('span');
+            label.textContent = personnelLabel(item);
+            row.appendChild(label);
 
             const isSelected = this.selected.has(item.id);
             const badge = document.createElement('span');
@@ -224,19 +227,38 @@ class PersonnelPicker {
         this.selected.forEach((item, id) => {
             const row = document.createElement('div');
             row.className = 'd-flex align-items-center gap-2 border rounded px-3 py-2 mb-1';
-            row.innerHTML = `
-                <span class="flex-shrink-0">${personnelLabel(item)}</span>
-                <input type="text" class="form-control form-control-sm" placeholder="บทบาท เช่น ครูผู้ฝึกสอน"
-                    name="personnel[${index}][duty_role]" value="${item.duty_role || ''}">
-                <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0">
-                    <i class="bi bi-x"></i>
-                </button>
-                <input type="hidden" name="personnel[${index}][personnel_id]" value="${id}">
-            `;
-            row.querySelector('input[type=text]').addEventListener('input', (e) => {
+
+            const label = document.createElement('span');
+            label.className = 'flex-shrink-0';
+            label.textContent = personnelLabel(item);
+
+            const dutyRole = document.createElement('input');
+            dutyRole.type = 'text';
+            dutyRole.className = 'form-control form-control-sm';
+            dutyRole.placeholder = 'บทบาท เช่น ครูผู้ฝึกสอน';
+            dutyRole.name = `personnel[${index}][duty_role]`;
+            dutyRole.value = item.duty_role || '';
+            dutyRole.addEventListener('input', (e) => {
                 item.duty_role = e.target.value;
             });
-            row.querySelector('button').addEventListener('click', () => this.toggle(item));
+
+            const removeButton = document.createElement('button');
+            removeButton.type = 'button';
+            removeButton.className = 'btn btn-sm btn-outline-danger flex-shrink-0';
+            removeButton.setAttribute('aria-label', 'นำบุคลากรออก');
+
+            const removeIcon = document.createElement('i');
+            removeIcon.className = 'bi bi-x';
+            removeIcon.setAttribute('aria-hidden', 'true');
+            removeButton.appendChild(removeIcon);
+            removeButton.addEventListener('click', () => this.toggle(item));
+
+            const personnelId = document.createElement('input');
+            personnelId.type = 'hidden';
+            personnelId.name = `personnel[${index}][personnel_id]`;
+            personnelId.value = String(id);
+
+            row.append(label, dutyRole, removeButton, personnelId);
             this.listEl.appendChild(row);
             index += 1;
         });
@@ -271,13 +293,15 @@ class FormFileQueue {
     constructor(input) {
         this.input   = input;
         this.queueId = input.dataset.queue;
-        this.max     = parseInt(input.dataset.max, 10) || 10;
+        const parsedMax = Number.parseInt(input.dataset.max, 10);
+        this.max     = Number.isNaN(parsedMax) ? 10 : Math.max(0, parsedMax);
         this.type    = input.dataset.type || 'image'; // 'image' | 'doc' | 'video'
         this.queueEl = document.getElementById(this.queueId);
         this.files   = []; // Array of { id, file, previewUrl? }
         this.nextId  = 0;
 
         if (!this.queueEl) return;
+        this.input.formFileQueue = this;
         input.addEventListener('change', () => this.onInputChange());
     }
 
@@ -297,6 +321,7 @@ class FormFileQueue {
         this.input.value = '';
         this.syncToInput();
         this.render();
+        this.emitChange();
     }
 
     remove(id) {
@@ -306,12 +331,26 @@ class FormFileQueue {
         this.files.splice(idx, 1);
         this.syncToInput();
         this.render();
+        this.emitChange();
     }
 
     syncToInput() {
         const dt = new DataTransfer();
         this.files.forEach(entry => dt.items.add(entry.file));
         this.input.files = dt.files;
+    }
+
+    setMax(max) {
+        this.max = Math.max(0, Number.parseInt(max, 10) || 0);
+        this.input.dataset.max = String(this.max);
+    }
+
+    getCount() {
+        return this.files.length;
+    }
+
+    emitChange() {
+        this.input.dispatchEvent(new CustomEvent('form-file-queue:changed', { bubbles: true }));
     }
 
     render() {
@@ -328,22 +367,36 @@ class FormFileQueue {
     renderImages() {
         const row = document.createElement('div');
         row.className = 'row g-2';
+        const containedPreview = this.input.dataset.previewFit === 'contain';
 
         this.files.forEach(entry => {
             const col = document.createElement('div');
-            col.className = 'col-6 col-sm-4 col-md-3 col-lg-2';
-            col.innerHTML = `
-                <div class="position-relative border rounded overflow-hidden" style="aspect-ratio:1">
-                    <img class="w-100 h-100 object-fit-cover">
-                    <button type="button"
-                        class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 p-0 lh-1"
-                        style="width:1.5rem;height:1.5rem" aria-label="ลบ">
-                        <i class="bi bi-x"></i>
-                    </button>
-                    <div class="position-absolute bottom-0 start-0 end-0 bg-white bg-opacity-75
-                                text-center small text-truncate px-1" data-file-name></div>
-                </div>
-            `;
+            if (containedPreview) {
+                col.className = 'col-6 col-sm-4 col-lg-3';
+                col.innerHTML = `
+                    <div class="school-award-queued-image">
+                        <img>
+                        <button type="button" class="btn btn-sm btn-danger" aria-label="นำภาพออกจากคิว">
+                            <i class="bi bi-x" aria-hidden="true"></i>
+                        </button>
+                        <div class="school-award-queued-file-name text-truncate" data-file-name></div>
+                    </div>
+                `;
+            } else {
+                col.className = 'col-6 col-sm-4 col-md-3 col-lg-2';
+                col.innerHTML = `
+                    <div class="position-relative border rounded overflow-hidden" style="aspect-ratio:1">
+                        <img class="w-100 h-100 object-fit-cover">
+                        <button type="button"
+                            class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 p-0 lh-1"
+                            style="width:1.5rem;height:1.5rem" aria-label="ลบ">
+                            <i class="bi bi-x"></i>
+                        </button>
+                        <div class="position-absolute bottom-0 start-0 end-0 bg-white bg-opacity-75
+                                    text-center small text-truncate px-1" data-file-name></div>
+                    </div>
+                `;
+            }
 
             const image = col.querySelector('img');
             image.src = entry.previewUrl;
@@ -410,26 +463,134 @@ function initSubmitLoadingForms() {
     });
 }
 
+function initSchoolAwardImagePreview() {
+    const modal = document.getElementById('schoolAwardImagePreviewModal');
+    if (!modal) return;
+
+    const image = modal.querySelector('[data-award-image-modal-image]');
+    const title = modal.querySelector('#schoolAwardImagePreviewTitle');
+    const download = modal.querySelector('[data-award-image-download]');
+
+    modal.addEventListener('show.bs.modal', event => {
+        const trigger = event.relatedTarget?.closest('[data-award-image-preview]');
+        if (!trigger || !image) return;
+
+        const source = trigger.dataset.awardImageSrc || '';
+        const imageTitle = trigger.dataset.awardImageTitle || 'ภาพหลักฐาน';
+        image.src = source;
+        image.alt = imageTitle;
+        if (title) title.textContent = imageTitle;
+        if (download) download.href = source;
+    });
+
+    modal.addEventListener('hidden.bs.modal', () => {
+        if (!image) return;
+        image.src = '';
+        image.alt = '';
+    });
+}
+
+function initSchoolAwardAttachmentRemoval() {
+    const root = document.querySelector('[data-school-award-attachments]');
+    if (!root) return;
+
+    const syncRemovalItem = (item, input) => {
+        const toggle = item.querySelector('[data-attachment-removal-toggle]');
+        const icon = toggle?.querySelector('[data-removal-icon]');
+        const label = toggle?.querySelector('[data-removal-label]');
+        const isMediaButton = toggle?.classList.contains('school-award-remove-media');
+
+        item.classList.toggle('is-pending-removal', input.checked);
+        toggle?.classList.toggle('btn-outline-danger', !input.checked);
+        toggle?.classList.toggle('btn-outline-secondary', input.checked);
+        toggle?.setAttribute('aria-pressed', input.checked ? 'true' : 'false');
+
+        if (icon) {
+            icon.classList.toggle('bi-trash', !input.checked);
+            icon.classList.toggle('bi-arrow-counterclockwise', input.checked);
+        }
+        if (label) {
+            label.textContent = input.checked
+                ? (isMediaButton ? 'ยกเลิกการนำภาพออก' : 'ยกเลิก')
+                : (isMediaButton ? 'นำภาพออก' : 'นำออก');
+        }
+    };
+
+    root.querySelectorAll('[data-attachment-category]').forEach(group => {
+        const maximum = Number.parseInt(group.dataset.attachmentMax, 10) || 0;
+        const existingCount = Number.parseInt(group.dataset.existingCount, 10) || 0;
+        const fileInput = group.querySelector('input[type="file"][data-queue]');
+        const picker = group.querySelector('[data-attachment-picker]');
+        const count = group.querySelector('[data-attachment-count]');
+        const capacityError = group.querySelector('[data-attachment-capacity-error]');
+
+        const pendingCount = () => group.querySelectorAll('[data-attachment-removal-input]:checked').length;
+        const queueCount = () => fileInput?.formFileQueue?.getCount() || 0;
+        const capacity = () => Math.max(0, maximum - existingCount + pendingCount());
+
+        const syncGroup = () => {
+            const availableCapacity = capacity();
+            const canChoose = queueCount() < availableCapacity;
+
+            fileInput?.formFileQueue?.setMax(availableCapacity);
+            if (fileInput) fileInput.disabled = availableCapacity === 0 && queueCount() === 0;
+            picker?.classList.toggle('disabled', !canChoose);
+            picker?.setAttribute('aria-disabled', canChoose ? 'false' : 'true');
+            if (count) count.textContent = `${existingCount - pendingCount() + queueCount()} / ${maximum}`;
+        };
+
+        group.querySelectorAll('[data-attachment-removal-item]').forEach(item => {
+            const input = item.querySelector('[data-attachment-removal-input]');
+            const toggle = item.querySelector('[data-attachment-removal-toggle]');
+            if (!input || !toggle) return;
+
+            syncRemovalItem(item, input);
+            toggle.addEventListener('click', () => {
+                if (input.checked && queueCount() > capacity() - 1) {
+                    capacityError?.classList.remove('d-none');
+                    return;
+                }
+
+                input.checked = !input.checked;
+                capacityError?.classList.add('d-none');
+                syncRemovalItem(item, input);
+                syncGroup();
+            });
+        });
+
+        fileInput?.addEventListener('form-file-queue:changed', () => {
+            capacityError?.classList.add('d-none');
+            syncGroup();
+        });
+        syncGroup();
+    });
+}
+
 /**
- * StudentAwardSearch — auto-search พร้อม debounce, AbortController และ History API
- * ผูกกับ #studentAwardSearchRoot ที่มี data-search-url
+ * AwardSearch — auto-search พร้อม debounce, AbortController และ History API
+ * ค่าเริ่มต้นยังรองรับหน้ารางวัลนักเรียน ส่วนหน้าอื่นกำหนด element IDs ผ่าน data attributes
  */
 export class StudentAwardSearch {
     constructor(root) {
         this.searchUrl  = root.dataset.searchUrl;
-        this.form       = document.getElementById('studentAwardFilterForm');
-        this.container  = document.getElementById('awardsTableContainer');
-        this.statusEl   = document.getElementById('searchStatusMessage');
-        this.queryInput = document.getElementById('filterQuery');
-        this.clearBtn   = document.getElementById('clearQueryBtn');
+        this.form       = document.getElementById(root.dataset.formId || 'studentAwardFilterForm');
+        this.container  = document.getElementById(root.dataset.resultsId || 'awardsTableContainer');
+        this.statusEl   = document.getElementById(root.dataset.statusId || 'searchStatusMessage');
+        this.queryInput = document.getElementById(root.dataset.queryId || 'filterQuery');
+        this.clearBtn   = document.getElementById(root.dataset.clearId || 'clearQueryBtn');
         this.controller = null;
-        this.fieldMap   = {
+        this.fieldMap   = this._parseFieldMap(root.dataset.fieldMap) || {
             q:                      'filterQuery',
             academic_year_id:       'filterAcademicYear',
             organizational_unit_id: 'filterOrgUnit',
             award_level:             'filterAwardLevel',
             per_page:                'filterPerPage',
         };
+        this.changeFields = (root.dataset.changeFields
+            || 'filterAcademicYear,filterOrgUnit,filterAwardLevel,filterPerPage')
+            .split(',')
+            .map(id => id.trim())
+            .filter(Boolean);
 
         if (!this.form || !this.container) return;
 
@@ -442,6 +603,17 @@ export class StudentAwardSearch {
 
         this._bindEvents();
         this._syncClearBtn();
+    }
+
+    _parseFieldMap(value) {
+        if (!value) return null;
+
+        try {
+            const parsed = JSON.parse(value);
+            return parsed && typeof parsed === 'object' ? parsed : null;
+        } catch {
+            return null;
+        }
     }
 
     _bindEvents() {
@@ -465,7 +637,7 @@ export class StudentAwardSearch {
         });
 
         // Dropdown — ค้นหาทันที
-        ['filterAcademicYear', 'filterOrgUnit', 'filterAwardLevel', 'filterPerPage'].forEach(id => {
+        this.changeFields.forEach(id => {
             document.getElementById(id)?.addEventListener('change', () => this.search(1));
         });
 
@@ -498,6 +670,7 @@ export class StudentAwardSearch {
         this.statusEl.classList.toggle('d-none', message === '');
         this.statusEl.classList.toggle('text-danger', isError);
         this.statusEl.classList.toggle('text-muted', !isError);
+        this.container?.setAttribute?.('aria-busy', message !== '' && !isError ? 'true' : 'false');
     }
 
     _buildParams(page) {
@@ -576,12 +749,16 @@ export class StudentAwardSearch {
 }
 
 function initStudentAwardSearch() {
-    const root = document.getElementById('studentAwardSearchRoot');
-    if (root) new StudentAwardSearch(root);
+    ['studentAwardSearchRoot', 'schoolAwardSearchRoot'].forEach(id => {
+        const root = document.getElementById(id);
+        if (root) new StudentAwardSearch(root);
+    });
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     initFormFileQueues();
     initSubmitLoadingForms();
+    initSchoolAwardImagePreview();
+    initSchoolAwardAttachmentRemoval();
     initStudentAwardSearch();
 });

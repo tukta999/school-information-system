@@ -1,210 +1,166 @@
-{{--
-    ไฟล์แนบรางวัลสถานศึกษา (image / document / video) — ใช้ในหน้า show
-    ตัวแปรที่ต้องส่งมา: $award, $downloadRouteName, $storeRouteName, $destroyRouteName, $canManage (bool)
---}}
 @php
-    $photos    = $award->attachments->where('category', 'image')->values();
-    $documents = $award->attachments->where('category', 'document')->values();
-    $videos    = $award->attachments->where('category', 'video')->values();
-    $photoMax  = 10;
-    $docMax    = 5;
-    $videoMax  = 1;
+    $photos = $award->attachments->where('category', 'image')->sortBy('sort_order')->values();
+    $documents = $award->attachments->where('category', 'document')->sortBy('sort_order')->values();
+    $videos = $award->attachments->where('category', 'video')->sortBy('sort_order')->values();
+    $attachmentCount = $photos->count() + $documents->count() + $videos->count();
 @endphp
 
-{{-- ============ ภาพถ่าย ============ --}}
-<div class="card mb-4">
-    <div class="card-header bg-white d-flex align-items-center justify-content-between py-3">
-        <span class="d-flex align-items-center gap-2 fw-semibold">
-            <i class="bi bi-image-fill text-primary"></i> ภาพถ่าย
+<section class="school-award-surface" aria-labelledby="schoolAwardEvidenceHeading">
+    <div class="school-award-section-header school-award-section-header-with-count">
+        <span class="school-award-section-icon is-evidence" aria-hidden="true">
+            <i class="bi bi-paperclip"></i>
         </span>
-        <span class="badge text-bg-light border">{{ $photos->count() }} / {{ $photoMax }}</span>
+        <div class="flex-grow-1">
+            <h2 id="schoolAwardEvidenceHeading" class="h6 fw-semibold mb-0">หลักฐานประกอบ</h2>
+            <span class="text-muted small">ภาพ เอกสาร และวิดีโอที่แนบกับรายการ</span>
+        </div>
+        <span class="badge text-bg-light border">{{ $attachmentCount }} ไฟล์</span>
     </div>
-    <div class="card-body">
 
-    @if ($photos->isNotEmpty())
-        <div class="row g-2 mb-3">
-            @foreach ($photos as $att)
-                <div class="col-6 col-sm-4 col-md-3 col-lg-2">
-                    <div class="position-relative border rounded overflow-hidden" style="aspect-ratio:1">
-                        <a href="{{ route($downloadRouteName, [$award, $att]) }}" target="_blank" rel="noopener">
-                            <img src="{{ route($downloadRouteName, [$award, $att]) }}"
-                                class="w-100 h-100 object-fit-cover"
-                                alt="{{ $att->title ?: $att->file->original_name }}" loading="lazy">
-                        </a>
-                        @if ($canManage)
+    <div class="school-award-section-body">
+        @if ($attachmentCount === 0)
+            <div class="school-award-empty-state">
+                <span class="school-award-empty-icon" aria-hidden="true">
+                    <i class="bi bi-folder2-open"></i>
+                </span>
+                <span>ยังไม่มีหลักฐานประกอบ</span>
+            </div>
+        @else
+            @if ($photos->isNotEmpty())
+                <section class="school-award-evidence-group" aria-labelledby="schoolAwardPhotosHeading">
+                    <div class="school-award-evidence-heading">
+                        <h3 id="schoolAwardPhotosHeading" class="h6 mb-0">
+                            <i class="bi bi-images me-2 text-primary" aria-hidden="true"></i>ภาพถ่าย
+                        </h3>
+                        <span class="text-muted small">{{ $photos->count() }} ภาพ</span>
+                    </div>
+
+                    <div class="row g-3 align-items-start">
+                        @php $featuredPhoto = $photos->first(); @endphp
+                        <div class="col-12 {{ $photos->count() > 1 ? 'col-lg-8' : '' }}">
                             <button type="button"
-                                class="btn btn-sm btn-danger position-absolute top-0 end-0 m-1 p-0 lh-1"
-                                style="width:1.5rem;height:1.5rem"
-                                data-confirm-modal
-                                data-confirm-title="ยืนยันการลบภาพ"
-                                data-confirm-message="ต้องการลบภาพนี้หรือไม่"
-                                data-confirm-action="{{ route($destroyRouteName, [$award, $att]) }}"
-                                data-confirm-method="DELETE">
-                                <i class="bi bi-x"></i>
+                                    class="school-award-featured-image"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#schoolAwardImagePreviewModal"
+                                    data-award-image-preview
+                                    data-award-image-src="{{ route($downloadRouteName, [$award, $featuredPhoto]) }}"
+                                    data-award-image-title="{{ $featuredPhoto->title ?: $featuredPhoto->file->original_name }}">
+                                <img src="{{ route($downloadRouteName, [$award, $featuredPhoto]) }}"
+                                     alt="{{ $featuredPhoto->title ?: $featuredPhoto->file->original_name }}"
+                                     loading="eager">
+                                <span class="school-award-image-caption text-truncate">
+                                    {{ $featuredPhoto->title ?: $featuredPhoto->file->original_name }}
+                                </span>
                             </button>
+                        </div>
+
+                        @if ($photos->count() > 1)
+                            <div class="col-12 col-lg-4">
+                                <div class="school-award-thumbnail-grid">
+                                    @foreach ($photos->skip(1) as $photo)
+                                        <button type="button"
+                                                class="school-award-thumbnail"
+                                                data-bs-toggle="modal"
+                                                data-bs-target="#schoolAwardImagePreviewModal"
+                                                data-award-image-preview
+                                                data-award-image-src="{{ route($downloadRouteName, [$award, $photo]) }}"
+                                                data-award-image-title="{{ $photo->title ?: $photo->file->original_name }}">
+                                            <img src="{{ route($downloadRouteName, [$award, $photo]) }}"
+                                                 alt="{{ $photo->title ?: $photo->file->original_name }}"
+                                                 loading="lazy">
+                                            <span class="visually-hidden">เปิดดูภาพ {{ $loop->iteration + 1 }}</span>
+                                        </button>
+                                    @endforeach
+                                </div>
+                            </div>
                         @endif
                     </div>
-                </div>
-            @endforeach
-        </div>
-    @else
-        <p class="text-muted mb-3">ยังไม่มีภาพถ่าย</p>
-    @endif
+                </section>
+            @endif
 
-    @if ($canManage && $photos->count() < $photoMax)
-        <form method="POST" action="{{ route($storeRouteName, $award) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
-            @csrf
-            <input type="hidden" name="category" value="image">
-            <div class="col-12 col-md-6">
-                <label class="form-label small text-muted">ไฟล์ภาพ (สูงสุด 1 ภาพต่อครั้ง)</label>
-                <input type="file" name="file" class="form-control" accept=".jpg,.jpeg,.png,.webp" required>
-            </div>
-            <div class="col-12 col-md-3">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-upload"></i> อัปโหลด
-                </button>
-            </div>
-        </form>
-        <div class="form-text mt-1">jpg, jpeg, png, webp · ไม่เกิน 5 MB · เหลืออีก {{ $photoMax - $photos->count() }} ภาพ</div>
-    @elseif ($canManage)
-        <p class="text-muted small mb-0">ครบ {{ $photoMax }} ภาพแล้ว ลบภาพเดิมก่อนจึงจะเพิ่มได้</p>
-    @endif
-    </div>
-</div>
-
-{{-- ============ เอกสาร / หลักฐาน ============ --}}
-<div class="card mb-4">
-    <div class="card-header bg-white d-flex align-items-center justify-content-between py-3">
-        <span class="d-flex align-items-center gap-2 fw-semibold">
-            <i class="bi bi-file-earmark-text-fill text-primary"></i> เอกสาร / หลักฐาน
-        </span>
-        <span class="badge text-bg-light border">{{ $documents->count() }} / {{ $docMax }}</span>
-    </div>
-    <div class="card-body">
-
-    @if ($documents->isNotEmpty())
-        <ul class="list-group mb-3">
-            @foreach ($documents as $att)
-                <li class="list-group-item d-flex align-items-center justify-content-between gap-2">
-                    <div class="d-flex align-items-center gap-2 min-w-0">
-                        <i class="bi bi-file-earmark-text text-secondary flex-shrink-0"></i>
-                        <span class="text-truncate">{{ $att->title ?: $att->file->original_name }}</span>
-                        <span class="text-muted small flex-shrink-0">({{ $att->file->size_in_mb }} MB)</span>
+            @if ($documents->isNotEmpty())
+                <section class="school-award-evidence-group" aria-labelledby="schoolAwardDocumentsHeading">
+                    <div class="school-award-evidence-heading">
+                        <h3 id="schoolAwardDocumentsHeading" class="h6 mb-0">
+                            <i class="bi bi-file-earmark-text me-2 text-primary" aria-hidden="true"></i>เอกสาร / หลักฐาน
+                        </h3>
+                        <span class="text-muted small">{{ $documents->count() }} ไฟล์</span>
                     </div>
-                    <div class="d-flex gap-2 flex-shrink-0">
-                        <a href="{{ route($downloadRouteName, [$award, $att]) }}" class="btn btn-sm btn-outline-primary" target="_blank" rel="noopener">
-                            <i class="bi bi-download"></i> ดาวน์โหลด
+
+                    <div class="school-award-file-list">
+                        @foreach ($documents as $document)
+                            <div class="school-award-file-row">
+                                <span class="school-award-file-icon" aria-hidden="true">
+                                    <i class="bi bi-file-earmark-text"></i>
+                                </span>
+                                <span class="min-w-0 flex-grow-1">
+                                    <span class="d-block fw-medium text-truncate">
+                                        {{ $document->title ?: $document->file->original_name }}
+                                    </span>
+                                    <span class="d-block text-muted small">
+                                        {{ strtoupper($document->file->extension) }} · {{ $document->file->size_in_mb }} MB
+                                    </span>
+                                </span>
+                                <a href="{{ route($downloadRouteName, [$award, $document]) }}"
+                                   class="btn btn-sm btn-outline-primary flex-shrink-0">
+                                    <i class="bi bi-download me-1" aria-hidden="true"></i>ดาวน์โหลด
+                                </a>
+                            </div>
+                        @endforeach
+                    </div>
+                </section>
+            @endif
+
+            @if ($videos->isNotEmpty())
+                <section class="school-award-evidence-group" aria-labelledby="schoolAwardVideosHeading">
+                    <div class="school-award-evidence-heading">
+                        <h3 id="schoolAwardVideosHeading" class="h6 mb-0">
+                            <i class="bi bi-film me-2 text-primary" aria-hidden="true"></i>วิดีโอ
+                        </h3>
+                        <span class="text-muted small">{{ $videos->count() }} ไฟล์</span>
+                    </div>
+
+                    @foreach ($videos as $video)
+                        <div class="school-award-video-wrap">
+                            <video controls preload="metadata" class="school-award-video">
+                                <source src="{{ route($downloadRouteName, [$award, $video]) }}" type="{{ $video->file->mime_type }}">
+                                เบราว์เซอร์ไม่รองรับการแสดงวิดีโอ
+                            </video>
+                            <div class="school-award-video-meta">
+                                <span class="min-w-0 text-truncate">
+                                    {{ $video->title ?: $video->file->original_name }}
+                                </span>
+                                <a href="{{ route($downloadRouteName, [$award, $video]) }}"
+                                   class="btn btn-sm btn-outline-primary flex-shrink-0">
+                                    <i class="bi bi-download me-1" aria-hidden="true"></i>ดาวน์โหลด
+                                </a>
+                            </div>
+                        </div>
+                    @endforeach
+                </section>
+            @endif
+        @endif
+    </div>
+</section>
+
+@if ($photos->isNotEmpty())
+    <div class="modal fade" id="schoolAwardImagePreviewModal" tabindex="-1"
+         aria-labelledby="schoolAwardImagePreviewTitle" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 class="modal-title h6 text-truncate" id="schoolAwardImagePreviewTitle">ภาพหลักฐาน</h2>
+                    <div class="d-flex align-items-center gap-2 ms-auto">
+                        <a href="#" class="btn btn-sm btn-outline-primary" data-award-image-download>
+                            <i class="bi bi-download me-1" aria-hidden="true"></i>ดาวน์โหลด
                         </a>
-                        @if ($canManage)
-                            <button type="button" class="btn btn-sm btn-outline-danger"
-                                data-confirm-modal
-                                data-confirm-title="ยืนยันการลบไฟล์"
-                                data-confirm-message="ต้องการลบไฟล์นี้หรือไม่"
-                                data-confirm-action="{{ route($destroyRouteName, [$award, $att]) }}"
-                                data-confirm-method="DELETE">
-                                <i class="bi bi-trash"></i>
-                            </button>
-                        @endif
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
                     </div>
-                </li>
-            @endforeach
-        </ul>
-    @else
-        <p class="text-muted mb-3">ยังไม่มีเอกสาร/หลักฐาน</p>
-    @endif
-
-    @if ($canManage && $documents->count() < $docMax)
-        <form method="POST" action="{{ route($storeRouteName, $award) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
-            @csrf
-            <input type="hidden" name="category" value="document">
-            <div class="col-12 col-md-5">
-                <label class="form-label small text-muted">ไฟล์</label>
-                <input type="file" name="file" class="form-control" accept=".jpg,.jpeg,.png,.webp,.pdf,.doc,.docx" required>
-            </div>
-            <div class="col-12 col-md-4">
-                <label class="form-label small text-muted">ชื่อไฟล์ (ถ้ามี)</label>
-                <input type="text" name="title" class="form-control">
-            </div>
-            <div class="col-12 col-md-3">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-upload"></i> อัปโหลด
-                </button>
-            </div>
-        </form>
-        <div class="form-text mt-1">jpg, jpeg, png, webp, pdf, doc, docx · ไม่เกิน 10 MB · เหลืออีก {{ $docMax - $documents->count() }} ไฟล์</div>
-    @elseif ($canManage)
-        <p class="text-muted small mb-0">ครบ {{ $docMax }} ไฟล์แล้ว ลบไฟล์เดิมก่อนจึงจะเพิ่มได้</p>
-    @endif
-    </div>
-</div>
-
-{{-- ============ วิดีโอ ============ --}}
-<div class="card mb-4">
-    <div class="card-header bg-white d-flex align-items-center justify-content-between py-3">
-        <span class="d-flex align-items-center gap-2 fw-semibold">
-            <i class="bi bi-film text-primary"></i> วิดีโอ
-        </span>
-        <span class="badge text-bg-light border">{{ $videos->count() }} / {{ $videoMax }}</span>
-    </div>
-    <div class="card-body">
-
-    @if ($videos->isNotEmpty())
-        @php $vid = $videos->first(); @endphp
-        <div class="mb-3">
-            <video class="w-100 rounded" style="max-height:360px" controls preload="none">
-                <source src="{{ route($downloadRouteName, [$award, $vid]) }}" type="video/mp4">
-                <p class="text-muted">เบราว์เซอร์ไม่รองรับ HTML5 video
-                    <a href="{{ route($downloadRouteName, [$award, $vid]) }}" class="btn btn-sm btn-outline-primary ms-2">ดาวน์โหลด</a>
-                </p>
-            </video>
-            <div class="d-flex align-items-center justify-content-between mt-2 gap-2">
-                <div class="d-flex align-items-center gap-2 min-w-0">
-                    <i class="bi bi-film text-secondary flex-shrink-0"></i>
-                    <span class="text-truncate">{{ $vid->title ?: $vid->file->original_name }}</span>
-                    <span class="text-muted small flex-shrink-0">({{ $vid->file->size_in_mb }} MB)</span>
                 </div>
-                <div class="d-flex gap-2 flex-shrink-0">
-                    <a href="{{ route($downloadRouteName, [$award, $vid]) }}" class="btn btn-sm btn-outline-primary">
-                        <i class="bi bi-download"></i> ดาวน์โหลด
-                    </a>
-                    @if ($canManage)
-                        <button type="button" class="btn btn-sm btn-outline-danger"
-                            data-confirm-modal
-                            data-confirm-title="ยืนยันการลบวิดีโอ"
-                            data-confirm-message="ต้องการลบวิดีโอนี้หรือไม่"
-                            data-confirm-action="{{ route($destroyRouteName, [$award, $vid]) }}"
-                            data-confirm-method="DELETE">
-                            <i class="bi bi-trash"></i>
-                        </button>
-                    @endif
+                <div class="modal-body school-award-image-modal-body">
+                    <img src="" alt="" data-award-image-modal-image>
                 </div>
             </div>
         </div>
-    @else
-        <p class="text-muted mb-3">ยังไม่มีวิดีโอ</p>
-    @endif
-
-    @if ($canManage && $videos->isEmpty())
-        <form method="POST" action="{{ route($storeRouteName, $award) }}" enctype="multipart/form-data" class="row g-2 align-items-end">
-            @csrf
-            <input type="hidden" name="category" value="video">
-            <div class="col-12 col-md-5">
-                <label class="form-label small text-muted">ไฟล์วิดีโอ</label>
-                <input type="file" name="file" class="form-control" accept=".mp4" required>
-            </div>
-            <div class="col-12 col-md-4">
-                <label class="form-label small text-muted">ชื่อไฟล์ (ถ้ามี)</label>
-                <input type="text" name="title" class="form-control">
-            </div>
-            <div class="col-12 col-md-3">
-                <button type="submit" class="btn btn-primary w-100">
-                    <i class="bi bi-upload"></i> อัปโหลด
-                </button>
-            </div>
-        </form>
-        <div class="form-text mt-1">MP4 เท่านั้น · ไม่เกิน 50 MB · ไม่บังคับ</div>
-    @elseif ($canManage)
-        <p class="text-muted small mb-0">มีวิดีโอแล้ว 1 ไฟล์ ลบก่อนจึงจะเพิ่มได้</p>
-    @endif
     </div>
-</div>
+@endif

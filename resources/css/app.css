@@ -559,6 +559,581 @@ a:hover { color: var(--clr-primary-hover); }
 .object-fit-cover { object-fit: cover; }
 .transition-fast { transition: all var(--transition); }
 
+/* School award index and automatic filters */
+.school-award-index-page {
+    max-width: 1180px;
+    margin-inline: auto;
+}
+.school-award-filter {
+    border-color: var(--clr-border);
+    border-radius: 8px;
+}
+.school-award-filter .form-control,
+.school-award-filter .form-select,
+.school-award-filter .input-group-text,
+.school-award-filter-reset {
+    min-height: 42px;
+}
+.school-award-filter-reset {
+    width: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.school-award-search-status { margin-top: .65rem; }
+#schoolAwardTableContainer {
+    border-color: var(--clr-border);
+    border-radius: 8px;
+    transition: opacity var(--transition);
+}
+#schoolAwardTableContainer[aria-busy="true"] {
+    opacity: .58;
+    pointer-events: none;
+}
+.school-award-index-summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: .75rem 1.25rem;
+    border-bottom: 1px solid var(--clr-border);
+    background: color-mix(in srgb, var(--clr-bg) 50%, var(--clr-card));
+}
+.school-award-index-empty {
+    min-height: 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+}
+.school-award-index-table {
+    min-width: 700px;
+    table-layout: fixed;
+}
+.school-award-index-table .school-award-index-col-number { width: 5rem; }
+.school-award-index-table .school-award-index-col-level { width: 11rem; }
+.school-award-index-table .school-award-index-col-date { width: 10.5rem; }
+.school-award-index-table .school-award-index-col-action { width: 7rem; }
+.school-award-index-table thead th {
+    padding: .85rem 1.25rem;
+    color: var(--clr-muted);
+    background: color-mix(in srgb, var(--clr-bg) 68%, var(--clr-card));
+    font-size: .8125rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+}
+.school-award-index-table tbody td {
+    padding: 1rem 1.25rem;
+    vertical-align: middle;
+}
+.school-award-index-number {
+    color: var(--clr-muted);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+}
+.school-award-index-title-cell { min-width: 0; }
+.school-award-index-title {
+    display: block;
+    color: var(--clr-text);
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.school-award-index-title:hover { color: var(--clr-primary-hover); }
+.school-award-index-subtitle {
+    margin-top: .25rem;
+    font-size: .8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.school-award-level-badge {
+    max-width: 100%;
+    padding: .42rem .65rem;
+    color: var(--clr-text);
+    background: color-mix(in srgb, var(--clr-primary-light) 62%, var(--clr-card));
+    border: 1px solid color-mix(in srgb, var(--clr-primary) 26%, var(--clr-border));
+    font-weight: 500;
+    white-space: normal;
+}
+.school-award-index-date {
+    color: var(--clr-muted);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.school-award-index-action {
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.school-award-mobile-row {
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: 1rem;
+}
+.school-award-mobile-row + .school-award-mobile-row { border-top: 1px solid var(--clr-border); }
+.school-award-mobile-number {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--clr-muted);
+    background: color-mix(in srgb, var(--clr-bg) 70%, var(--clr-card));
+    font-size: .8125rem;
+    font-variant-numeric: tabular-nums;
+}
+.school-award-index-pagination {
+    padding: .75rem 1.25rem;
+    border-top: 1px solid var(--clr-border);
+}
+.school-award-index-pagination .pagination { margin-bottom: 0; }
+
+/* School award detail and evidence */
+.school-award-page { max-width: 1180px; margin-inline: auto; }
+.school-award-icon-button {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.school-award-surface {
+    overflow: hidden;
+    background: var(--clr-card);
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+}
+.school-award-section-header {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--clr-border);
+}
+.school-award-section-header-with-count { align-items: center; }
+.school-award-section-icon {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: #9a6500;
+    background: color-mix(in srgb, var(--clr-accent) 22%, var(--clr-card));
+}
+.school-award-section-icon.is-evidence {
+    color: var(--clr-info);
+    background: color-mix(in srgb, var(--clr-info) 14%, var(--clr-card));
+}
+.school-award-section-body { padding: 1.25rem; }
+.school-award-detail-grid {
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.school-award-detail-item {
+    min-width: 0;
+    padding: .9rem 1rem;
+    border-right: 1px solid var(--clr-border);
+    border-bottom: 1px solid var(--clr-border);
+}
+.school-award-detail-item dt,
+.school-award-field-label {
+    margin-bottom: .2rem;
+    color: var(--clr-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+.school-award-detail-item dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+.school-award-long-text-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+    padding: 1rem;
+    border-left: 3px solid color-mix(in srgb, var(--clr-primary) 65%, var(--clr-border));
+    background: color-mix(in srgb, var(--clr-primary-light) 42%, var(--clr-card));
+}
+.school-award-personnel-section {
+    margin-top: 1.25rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--clr-border);
+}
+.school-award-personnel-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: .75rem;
+}
+.school-award-personnel-item {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.school-award-personnel-avatar {
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--clr-primary-hover);
+    background: var(--clr-primary-light);
+}
+.school-award-record-meta {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    padding: .75rem 1.25rem;
+    color: var(--clr-muted);
+    background: color-mix(in srgb, var(--clr-bg) 62%, var(--clr-card));
+    border-top: 1px solid var(--clr-border);
+    font-size: .875rem;
+}
+.school-award-evidence-group + .school-award-evidence-group {
+    margin-top: 1.5rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid var(--clr-border);
+}
+.school-award-evidence-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .75rem;
+}
+.school-award-featured-image,
+.school-award-thumbnail {
+    position: relative;
+    width: 100%;
+    display: block;
+    overflow: hidden;
+    padding: 0;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--clr-bg) 72%, var(--clr-card));
+    cursor: zoom-in;
+}
+.school-award-featured-image { aspect-ratio: 16 / 10; }
+.school-award-thumbnail { aspect-ratio: 4 / 3; }
+.school-award-featured-image img,
+.school-award-thumbnail img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+}
+.school-award-featured-image:hover,
+.school-award-thumbnail:hover { border-color: var(--clr-primary); }
+.school-award-image-caption {
+    position: absolute;
+    inset: auto 0 0;
+    padding: .55rem .75rem;
+    color: var(--clr-text);
+    background: color-mix(in srgb, var(--clr-card) 88%, transparent);
+    border-top: 1px solid color-mix(in srgb, var(--clr-border) 70%, transparent);
+    text-align: left;
+    font-size: .875rem;
+}
+.school-award-thumbnail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .75rem;
+}
+.school-award-file-list {
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.school-award-file-row {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem 1rem;
+}
+.school-award-file-row + .school-award-file-row { border-top: 1px solid var(--clr-border); }
+.school-award-file-icon {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--clr-info);
+    background: color-mix(in srgb, var(--clr-info) 12%, var(--clr-card));
+}
+.school-award-video-wrap {
+    max-width: 820px;
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.school-award-video {
+    width: 100%;
+    max-height: 520px;
+    display: block;
+    background: #111;
+}
+.school-award-video-meta {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .75rem 1rem;
+}
+.school-award-empty-state {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    min-height: 150px;
+    color: var(--clr-muted);
+}
+.school-award-empty-icon { font-size: 2rem; opacity: .65; }
+.school-award-image-modal-body {
+    min-height: min(68vh, 620px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    background: color-mix(in srgb, var(--clr-bg) 82%, #000);
+}
+.school-award-image-modal-body img {
+    max-width: 100%;
+    max-height: 72vh;
+    object-fit: contain;
+}
+
+/* School award create and edit */
+.school-award-form-page { max-width: 1080px; margin-inline: auto; }
+.school-award-form-surface {
+    overflow: hidden;
+    background: var(--clr-card);
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+}
+.school-award-section-icon.is-personnel {
+    color: #27866f;
+    background: color-mix(in srgb, #27866f 13%, var(--clr-card));
+}
+.school-award-school-context {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .6rem;
+    padding: .65rem .8rem;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--clr-bg) 62%, var(--clr-card));
+}
+.school-award-closed-year-reason {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid color-mix(in srgb, var(--clr-accent) 55%, var(--clr-border));
+    border-left: 4px solid var(--clr-accent);
+    background: color-mix(in srgb, var(--clr-accent) 10%, var(--clr-card));
+}
+.school-award-form-attachment-group { padding: 1.25rem; }
+.school-award-form-attachment-group + .school-award-form-attachment-group {
+    border-top: 1px solid var(--clr-border);
+}
+.school-award-form-attachment-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: .9rem;
+}
+.school-award-edit-image-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+    gap: .75rem;
+}
+.school-award-edit-image {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--clr-bg) 72%, var(--clr-card));
+}
+.school-award-edit-image-link,
+.school-award-edit-image-link img {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.school-award-edit-image-link img {
+    object-fit: contain;
+    transition: opacity var(--transition), filter var(--transition);
+}
+.school-award-remove-media {
+    position: absolute;
+    top: .45rem;
+    right: .45rem;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    background: var(--clr-card);
+}
+.school-award-pending-removal-label {
+    position: absolute;
+    inset: auto .45rem .45rem;
+    display: none;
+    padding: .3rem .5rem;
+    border-radius: 6px;
+    color: #7a4d00;
+    background: color-mix(in srgb, var(--clr-accent) 28%, var(--clr-card));
+    font-size: .75rem;
+    text-align: center;
+}
+.school-award-edit-image.is-pending-removal img {
+    opacity: .28;
+    filter: grayscale(1);
+}
+.school-award-edit-image.is-pending-removal .school-award-pending-removal-label { display: block; }
+.school-award-edit-file-list {
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.school-award-edit-file {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem;
+    transition: background-color var(--transition), opacity var(--transition);
+}
+.school-award-edit-file + .school-award-edit-file { border-top: 1px solid var(--clr-border); }
+.school-award-edit-file.is-pending-removal {
+    background: color-mix(in srgb, var(--clr-accent) 10%, var(--clr-card));
+    opacity: .72;
+}
+.school-award-pending-removal-text {
+    display: none;
+    color: #9a6500;
+    font-size: .75rem;
+}
+.school-award-edit-file.is-pending-removal .school-award-pending-removal-text { display: block; }
+.school-award-queued-image {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--clr-primary);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--clr-bg) 72%, var(--clr-card));
+}
+.school-award-queued-image img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+}
+.school-award-queued-image > .btn {
+    position: absolute;
+    top: .4rem;
+    right: .4rem;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.school-award-queued-file-name {
+    position: absolute;
+    inset: auto 0 0;
+    padding: .35rem .5rem;
+    color: var(--clr-text);
+    background: color-mix(in srgb, var(--clr-card) 88%, transparent);
+    font-size: .75rem;
+}
+.school-award-form-actions {
+    position: sticky;
+    z-index: 20;
+    bottom: .75rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: .8rem 1rem;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background: var(--clr-card);
+    box-shadow: 0 8px 24px rgba(40,50,61,.14);
+}
+.school-award-form-attachment-group [data-attachment-picker].disabled {
+    pointer-events: none;
+    opacity: .55;
+}
+
+@media (max-width: 767.98px) {
+    .school-award-filter { padding: 1rem !important; }
+    .school-award-index-summary { padding-inline: 1rem; }
+    .school-award-index-pagination { padding-inline: 1rem; }
+    .school-award-page > header > .d-flex { width: 100%; }
+    .school-award-page > header > .d-flex > .btn { flex: 1 1 auto; }
+    .school-award-section-header,
+    .school-award-section-body { padding-inline: 1rem; }
+    .school-award-detail-item { border-right: 0; }
+    .school-award-long-text-grid { grid-template-columns: 1fr; }
+    .school-award-featured-image { aspect-ratio: 4 / 3; }
+    .school-award-file-row { align-items: flex-start; flex-wrap: wrap; }
+    .school-award-file-row .btn { margin-left: 48px; }
+    .school-award-form-personnel-header {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+    .school-award-form-personnel-header > div:first-child {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+    .school-award-form-personnel-header > .btn { width: 100%; justify-content: center; }
+    .school-award-school-context { align-items: flex-start; flex-wrap: wrap; }
+    .school-award-school-context .badge { margin-left: 0 !important; }
+    .school-award-form-attachment-group { padding-inline: 1rem; }
+    .school-award-edit-file { align-items: flex-start; flex-wrap: wrap; }
+    .school-award-edit-file > .btn:first-of-type { margin-left: 48px; }
+    .school-award-form-actions {
+        position: static;
+        bottom: auto;
+    }
+    .school-award-form-actions > .d-flex { width: 100%; }
+    .school-award-form-actions .btn { flex: 1 1 auto; }
+}
+
+@media print {
+    .school-award-page > header .btn,
+    .school-award-page > header .dropdown { display: none !important; }
+    .school-award-surface { box-shadow: none; }
+}
+
 /* Dashboard student summary */
 .dashboard-year-filter { width: min(100%, 220px); }
 .dashboard-metric { border-left: 4px solid var(--metric-color); }

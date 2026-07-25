@@ -156,6 +156,20 @@ class AwardModelTest extends TestCase
         ]);
     }
 
+    public function test_network_and_other_award_levels_are_supported(): void
+    {
+        $networkAward = Award::factory()->school()->create([
+            'award_level' => Award::LEVEL_NETWORK,
+        ]);
+        $otherAward = Award::factory()->school()->create([
+            'award_level' => Award::LEVEL_OTHER,
+            'award_level_other' => 'ระดับสหวิทยาเขต',
+        ]);
+
+        $this->assertSame('ระดับเครือข่าย', $networkAward->award_level_label);
+        $this->assertSame('ระดับสหวิทยาเขต', $otherAward->award_level_label);
+    }
+
     public function test_invalid_award_level_is_rejected(): void
     {
         $this->expectException(InvalidArgumentException::class);

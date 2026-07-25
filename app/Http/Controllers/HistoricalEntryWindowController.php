@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\CancelHistoricalEntryWindowRequest;
-use App\Http\Requests\StoreStudentHistoricalEntryWindowRequest;
+use App\Http\Requests\StoreHistoricalEntryWindowRequest;
 use App\Models\AcademicYear;
 use App\Models\HistoricalEntryWindow;
 use App\Services\HistoricalEntryWindowService;
@@ -17,7 +17,7 @@ class HistoricalEntryWindowController extends Controller
     ) {}
 
     public function store(
-        StoreStudentHistoricalEntryWindowRequest $request,
+        StoreHistoricalEntryWindowRequest $request,
         AcademicYear $academicYear,
     ): RedirectResponse {
         abort_unless($academicYear->isValidYear(), 404);
@@ -33,12 +33,12 @@ class HistoricalEntryWindowController extends Controller
                 'entry_closes_at' => $data['entry_closes_at'],
                 'review_closes_at' => $data['entry_closes_at'],
                 'reason' => $data['reason'],
-            ], ['students']);
+            ]);
         } catch (InvalidArgumentException $exception) {
             return back()->withInput()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', "เปิดรอบแก้ไขข้อมูลนักเรียนปี {$academicYear->year_be} แล้ว");
+        return back()->with('success', "เปิดรอบบันทึกข้อมูลย้อนหลังทั้งระบบ ปี {$academicYear->year_be} แล้ว");
     }
 
     public function cancel(
@@ -47,8 +47,7 @@ class HistoricalEntryWindowController extends Controller
         HistoricalEntryWindow $historicalEntryWindow,
     ): RedirectResponse {
         abort_unless(
-            $historicalEntryWindow->academic_year_id === $academicYear->id
-            && $historicalEntryWindow->modules()->where('module', 'students')->exists(),
+            $historicalEntryWindow->academic_year_id === $academicYear->id,
             404,
         );
 
@@ -61,6 +60,6 @@ class HistoricalEntryWindowController extends Controller
             return back()->with('error', $exception->getMessage());
         }
 
-        return back()->with('success', 'ยกเลิกรอบแก้ไขข้อมูลย้อนหลังแล้ว');
+        return back()->with('success', 'ยกเลิกรอบบันทึกข้อมูลย้อนหลังทั้งระบบแล้ว');
     }
 }

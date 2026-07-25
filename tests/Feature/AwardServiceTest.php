@@ -6,10 +6,13 @@ use App\Models\AcademicYear;
 use App\Models\Award;
 use App\Models\ClassGroup;
 use App\Models\HistoricalEntryWindow;
+use App\Models\OrganizationalUnit;
 use App\Models\Personnel;
+use App\Models\School;
 use App\Models\StudentEnrollment;
 use App\Models\User;
 use App\Services\AwardService;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use InvalidArgumentException;
 use Tests\TestCase;
@@ -20,25 +23,21 @@ class AwardServiceTest extends TestCase
 
     private AwardService $service;
 
+    private School $school;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
         $this->service = app(AwardService::class);
+        $this->school = School::query()->default()->active()->firstOrFail();
+        $this->school->update(['name_th' => 'โรงเรียนต้นแบบ']);
     }
 
-    private function staffUser(): User
+    private function userWithRole(string $role): User
     {
         $user = User::factory()->create();
-        $user->assignRole('staff');
-
-        return $user;
-    }
-
-    private function adminUser(): User
-    {
-        $user = User::factory()->create();
-        $user->assignRole('admin');
+        $user->assignRole($role);
 
         return $user;
     }
@@ -50,420 +49,394 @@ class AwardServiceTest extends TestCase
         return StudentEnrollment::factory()->withClassGroupInYear($classGroup)->create();
     }
 
-    public function test_creating_student_award_publishes_immediately(): void
+    private function studentAwardData(AcademicYear $year, array $overrides = []): array
     {
-        $staff = $this->staffUser();
-        $year = AcademicYear::factory()->create();
-        $enrollment = $this->enrollmentInYear($year);
-        $personnel = Personnel::factory()->create();
-
-        $award = $this->service->createStudentAward($staff, [
+        return [
             'academic_year_id' => $year->id,
             'title' => 'รางวัลคณิตศาสตร์',
             'award_level' => Award::LEVEL_SCHOOL,
             'result' => 'ชนะเลิศ',
             'organizer' => 'โรงเรียน',
             'award_date' => now()->toDateString(),
-        ], [$enrollment->id], [
-            ['personnel_id' => $personnel->id, 'duty_role' => 'ครูผู้ฝึกสอน'],
-        ]);
+            ...$overrides,
+        ];
+    }
 
-        $this->assertEquals(Award::STATUS_PUBLISHED, $award->status);
+    private function schoolAwardData(AcademicYear $year, array $overrides = []): array
+    {
+        return [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัลโรงเรียนดีเด่น',
+            'award_level' => Award::LEVEL_PROVINCE,
+            'result' => 'ชนะเลิศ',
+            'organizer' => 'สพฐ.',
+            'award_date' => now()->toDateString(),
+            ...$overrides,
+        ];
+    }
+
+    private function schoolYear(array $overrides = []): AcademicYear
+    {
+        return AcademicYear::factory()->valid()->create([
+            'school_id' => $this->school->id,
+            ...$overrides,
+        ]);
+    }
+
+    private function closedSchoolYear(): AcademicYear
+    {
+        return AcademicYear::factory()->valid()->closed()->create(['school_id' => $this->school->id]);
+    }
+
+    public function test_creating_student_award_publishes_immediately(): void
+    {
+        $staff = $this->userWithRole('staff');
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+        $personnel = Personnel::factory()->create();
+
+        $award = $this->service->createStudentAward(
+            $staff,
+            $this->studentAwardData($year),
+            [$enrollment->id],
+            [['personnel_id' => $personnel->id, 'duty_role' => 'ครูผู้ฝึกสอน']],
+        );
+
+        $this->assertSame(Award::STATUS_PUBLISHED, $award->status);
         $this->assertNotNull($award->published_at);
-        $this->assertEquals($staff->id, $award->created_by);
+        $this->assertSame($staff->id, $award->created_by);
         $this->assertCount(1, $award->studentRecipients);
         $this->assertCount(1, $award->personnel);
     }
 
     public function test_student_award_requires_at_least_one_recipient(): void
     {
-        $staff = $this->staffUser();
+        $staff = $this->userWithRole('staff');
         $year = AcademicYear::factory()->create();
 
         $this->expectException(InvalidArgumentException::class);
 
-        $this->service->createStudentAward($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลคณิตศาสตร์',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], []);
+        $this->service->createStudentAward(
+            $staff,
+            $this->studentAwardData($year),
+            [],
+        );
     }
 
     public function test_teacher_cannot_edit_another_teachers_student_award(): void
     {
-        $owner = $this->staffUser();
-        $other = $this->staffUser();
+        $owner = $this->userWithRole('staff');
+        $other = $this->userWithRole('staff');
         $year = AcademicYear::factory()->create();
         $enrollment = $this->enrollmentInYear($year);
-
-        $award = $this->service->createStudentAward($owner, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลคณิตศาสตร์',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], [$enrollment->id]);
+        $award = $this->service->createStudentAward(
+            $owner,
+            $this->studentAwardData($year),
+            [$enrollment->id],
+        );
 
         $this->expectException(InvalidArgumentException::class);
 
-        $this->service->updateStudentAward($other, $award, [
-            'academic_year_id' => $year->id,
-            'title' => 'แก้ไขแล้ว',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], [$enrollment->id]);
+        $this->service->updateStudentAward(
+            $other,
+            $award,
+            $this->studentAwardData($year, ['title' => 'พยายามแก้ไข']),
+            [$enrollment->id],
+        );
     }
 
     public function test_admin_can_edit_any_student_award(): void
     {
-        $owner = $this->staffUser();
-        $admin = $this->adminUser();
+        $owner = $this->userWithRole('staff');
+        $admin = $this->userWithRole('admin');
         $year = AcademicYear::factory()->create();
         $enrollment = $this->enrollmentInYear($year);
+        $award = $this->service->createStudentAward(
+            $owner,
+            $this->studentAwardData($year),
+            [$enrollment->id],
+        );
 
-        $award = $this->service->createStudentAward($owner, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลคณิตศาสตร์',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], [$enrollment->id]);
+        $updated = $this->service->updateStudentAward(
+            $admin,
+            $award,
+            $this->studentAwardData($year, ['title' => 'แก้ไขโดยแอดมิน']),
+            [$enrollment->id],
+        );
 
-        $updated = $this->service->updateStudentAward($admin, $award, [
-            'academic_year_id' => $year->id,
-            'title' => 'แก้ไขโดยแอดมิน',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], [$enrollment->id]);
-
-        $this->assertEquals('แก้ไขโดยแอดมิน', $updated->title);
+        $this->assertSame('แก้ไขโดยแอดมิน', $updated->title);
     }
 
-    public function test_school_award_draft_to_pending_to_approved_workflow(): void
+    public function test_admin_creating_school_award_is_approved_immediately(): void
     {
-        $staff = $this->staffUser();
-        $admin = $this->adminUser();
-        $year = AcademicYear::factory()->create();
+        $admin = $this->userWithRole('admin');
+        $year = $this->schoolYear();
 
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
+        $award = $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year),
+        );
 
-        $this->assertEquals(Award::STATUS_DRAFT, $award->status);
-
-        $submitted = $this->service->submitSchoolAward($staff, $award);
-        $this->assertEquals(Award::STATUS_PENDING, $submitted->status);
-        $this->assertEquals($staff->id, $submitted->submitted_by);
-
-        $approved = $this->service->approveSchoolAward($admin, $submitted);
-        $this->assertEquals(Award::STATUS_APPROVED, $approved->status);
-        $this->assertEquals($admin->id, $approved->approved_by);
+        $this->assertSame(Award::STATUS_APPROVED, $award->status);
+        $this->assertSame($admin->id, $award->created_by);
+        $this->assertSame($admin->id, $award->updated_by);
+        $this->assertSame($admin->id, $award->approved_by);
+        $this->assertNotNull($award->approved_at);
+        $this->assertSame('โรงเรียนต้นแบบ', $award->school_name_snapshot);
+        $this->assertCount(0, $award->personnel);
     }
 
-    public function test_school_award_rejection_can_be_edited_and_resubmitted(): void
+    public function test_school_award_accepts_optional_same_school_personnel_and_unit(): void
     {
-        $staff = $this->staffUser();
-        $admin = $this->adminUser();
-        $year = AcademicYear::factory()->create();
+        $admin = $this->userWithRole('admin');
+        $year = $this->schoolYear();
+        $unit = OrganizationalUnit::factory()->create(['school_id' => $this->school->id]);
+        $personnel = Personnel::factory()->create(['school_id' => $this->school->id]);
 
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
+        $award = $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year, ['organizational_unit_id' => $unit->id]),
+            [['personnel_id' => $personnel->id, 'duty_role' => 'ผู้ประสานงาน']],
+        );
 
-        $this->service->submitSchoolAward($staff, $award);
-        $rejected = $this->service->rejectSchoolAward($admin, $award->refresh(), 'ข้อมูลไม่ครบถ้วน');
-
-        $this->assertEquals(Award::STATUS_REJECTED, $rejected->status);
-        $this->assertEquals('ข้อมูลไม่ครบถ้วน', $rejected->rejection_reason);
-
-        $updated = $this->service->updateSchoolAward($staff, $rejected, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น (แก้ไข)',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
-
-        $resubmitted = $this->service->submitSchoolAward($staff, $updated);
-        $this->assertEquals(Award::STATUS_PENDING, $resubmitted->status);
-        $this->assertNull($resubmitted->rejection_reason);
+        $this->assertSame($unit->id, $award->organizational_unit_id);
+        $this->assertCount(1, $award->personnel);
+        $this->assertSame('ผู้ประสานงาน', $award->personnel->first()->pivot->duty_role);
     }
 
-    public function test_staff_cannot_approve_school_award(): void
+    public function test_school_award_service_rejects_academic_year_from_another_school(): void
     {
-        $staff = $this->staffUser();
-        $year = AcademicYear::factory()->create();
-
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
-        $this->service->submitSchoolAward($staff, $award);
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->service->approveSchoolAward($staff, $award->refresh());
-    }
-
-    public function test_executive_cannot_approve_school_award(): void
-    {
-        $staff = $this->staffUser();
-        $executive = User::factory()->create();
-        $executive->assignRole('executive');
-        $year = AcademicYear::factory()->create();
-
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
-        $this->service->submitSchoolAward($staff, $award);
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->service->approveSchoolAward($executive, $award->refresh());
-    }
-
-    public function test_admin_created_school_award_still_requires_approval(): void
-    {
-        $admin = $this->adminUser();
-        $year = AcademicYear::factory()->create();
-
-        $award = $this->service->createSchoolAwardDraft($admin, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
-
-        $this->assertEquals(Award::STATUS_DRAFT, $award->status);
-
-        $submitted = $this->service->submitSchoolAward($admin, $award);
-        $this->assertEquals(Award::STATUS_PENDING, $submitted->status);
-
-        $approved = $this->service->approveSchoolAward($admin, $submitted);
-        $this->assertEquals(Award::STATUS_APPROVED, $approved->status);
-    }
-
-    public function test_pending_school_award_cannot_be_edited_by_owner(): void
-    {
-        $staff = $this->staffUser();
-        $year = AcademicYear::factory()->create();
-
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
-        $this->service->submitSchoolAward($staff, $award);
+        $admin = $this->userWithRole('admin');
+        $otherSchool = School::factory()->create();
+        $otherYear = AcademicYear::factory()->valid()->create(['school_id' => $otherSchool->id]);
 
         $this->expectException(InvalidArgumentException::class);
 
-        $this->service->updateSchoolAward($staff, $award->refresh(), [
-            'academic_year_id' => $year->id,
-            'title' => 'แก้ไขไม่ได้',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
+        $this->service->createSchoolAward($admin, $this->schoolAwardData($otherYear));
     }
 
-    public function test_approved_school_award_cannot_be_edited_by_owner(): void
+    public function test_school_award_service_rejects_unit_and_personnel_from_another_school(): void
     {
-        $staff = $this->staffUser();
-        $admin = $this->adminUser();
-        $year = AcademicYear::factory()->create();
+        $admin = $this->userWithRole('admin');
+        $year = $this->schoolYear();
+        $otherSchool = School::factory()->create();
+        $otherUnit = OrganizationalUnit::factory()->create(['school_id' => $otherSchool->id]);
+        $otherPersonnel = Personnel::factory()->create(['school_id' => $otherSchool->id]);
 
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
+        try {
+            $this->service->createSchoolAward(
+                $admin,
+                $this->schoolAwardData($year, ['organizational_unit_id' => $otherUnit->id]),
+            );
+            $this->fail('An organizational unit from another school must be rejected.');
+        } catch (InvalidArgumentException) {
+            $this->assertDatabaseCount('awards', 0);
+        }
+
+        try {
+            $this->service->createSchoolAward(
+                $admin,
+                $this->schoolAwardData($year),
+                [['personnel_id' => $otherPersonnel->id]],
+            );
+            $this->fail('Personnel from another school must be rejected.');
+        } catch (InvalidArgumentException) {
+            $this->assertDatabaseCount('awards', 0);
+        }
+    }
+
+    public function test_school_award_service_rejects_date_outside_academic_year(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $year = $this->schoolYear([
+            'start_date' => '2025-05-01',
+            'end_date' => '2026-03-31',
         ]);
-        $this->service->submitSchoolAward($staff, $award);
-        $this->service->approveSchoolAward($admin, $award->refresh());
 
         $this->expectException(InvalidArgumentException::class);
 
-        $this->service->updateSchoolAward($staff, $award->refresh(), [
-            'academic_year_id' => $year->id,
-            'title' => 'แก้ไขไม่ได้',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
+        $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year, ['award_date' => '2025-04-30']),
+        );
+    }
+
+    public function test_staff_cannot_create_school_award(): void
+    {
+        $staff = $this->userWithRole('staff');
+        $year = $this->schoolYear();
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->service->createSchoolAward(
+            $staff,
+            $this->schoolAwardData($year),
+        );
+    }
+
+    public function test_admin_can_update_school_award_and_preserve_approval_metadata(): void
+    {
+        $creator = $this->userWithRole('admin');
+        $editor = $this->userWithRole('admin');
+        $year = $this->schoolYear();
+        $award = $this->service->createSchoolAward(
+            $creator,
+            $this->schoolAwardData($year),
+        );
+        $approvedAt = $award->approved_at;
+
+        $updated = $this->service->updateSchoolAward(
+            $editor,
+            $award,
+            $this->schoolAwardData($year, [
+                'title' => 'รางวัลโรงเรียนดีเด่น ฉบับแก้ไข',
+                'school_name_snapshot' => 'ชื่อปลอมจากคำขอแก้ไข',
+            ]),
+        );
+
+        $this->assertSame('รางวัลโรงเรียนดีเด่น ฉบับแก้ไข', $updated->title);
+        $this->assertSame(Award::STATUS_APPROVED, $updated->status);
+        $this->assertSame($creator->id, $updated->approved_by);
+        $this->assertTrue($approvedAt->equalTo($updated->approved_at));
+        $this->assertSame($editor->id, $updated->updated_by);
+        $this->assertSame('โรงเรียนต้นแบบ', $updated->school_name_snapshot);
+    }
+
+    public function test_staff_cannot_update_school_award(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $staff = $this->userWithRole('staff');
+        $year = $this->schoolYear();
+        $award = $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year),
+        );
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->service->updateSchoolAward(
+            $staff,
+            $award,
+            $this->schoolAwardData($year, ['title' => 'พยายามแก้ไข']),
+        );
+    }
+
+    public function test_admin_can_delete_school_award_but_staff_cannot(): void
+    {
+        $admin = $this->userWithRole('admin');
+        $staff = $this->userWithRole('staff');
+        $year = $this->schoolYear();
+        $protectedAward = $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year),
+        );
+
+        try {
+            $this->service->deleteSchoolAward($staff, $protectedAward);
+            $this->fail('Staff must not be allowed to delete a school award.');
+        } catch (InvalidArgumentException) {
+            $this->assertDatabaseHas('awards', ['id' => $protectedAward->id]);
+        }
+
+        $this->service->deleteSchoolAward($admin, $protectedAward);
+        $this->assertSoftDeleted('awards', ['id' => $protectedAward->id]);
     }
 
     public function test_closed_year_without_window_blocks_student_award_creation(): void
     {
-        $staff = $this->staffUser();
+        $staff = $this->userWithRole('staff');
         $year = AcademicYear::factory()->closed()->create();
         $enrollment = $this->enrollmentInYear($year);
 
         $this->expectException(InvalidArgumentException::class);
 
-        $this->service->createStudentAward($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลคณิตศาสตร์',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], [$enrollment->id]);
+        $this->service->createStudentAward(
+            $staff,
+            $this->studentAwardData($year),
+            [$enrollment->id],
+        );
     }
 
-    public function test_active_historical_entry_window_allows_student_award_creation(): void
+    public function test_active_student_awards_window_allows_student_award_creation(): void
     {
-        $staff = $this->staffUser();
+        $staff = $this->userWithRole('staff');
         Personnel::factory()->create(['user_id' => $staff->id]);
         $year = AcademicYear::factory()->closed()->create();
         $enrollment = $this->enrollmentInYear($year);
-
         $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
-        $window->modules()->create(['module' => 'student_awards']);
+        $window->modules()->create(['module' => AwardService::MODULE_STUDENT_AWARDS]);
 
-        $award = $this->service->createStudentAward($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลคณิตศาสตร์',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], [$enrollment->id]);
+        $award = $this->service->createStudentAward(
+            $staff,
+            $this->studentAwardData($year),
+            [$enrollment->id],
+        );
 
-        $this->assertEquals(Award::STATUS_PUBLISHED, $award->status);
+        $this->assertSame(Award::STATUS_PUBLISHED, $award->status);
     }
 
-    public function test_student_awards_window_does_not_allow_school_award_creation(): void
+    public function test_legacy_student_awards_window_allows_school_award_creation(): void
     {
-        $staff = $this->staffUser();
-        Personnel::factory()->create(['user_id' => $staff->id]);
-        $year = AcademicYear::factory()->closed()->create();
-
+        $admin = $this->userWithRole('admin');
+        Personnel::factory()->create(['user_id' => $admin->id]);
+        $year = $this->closedSchoolYear();
         $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
-        $window->modules()->create(['module' => 'student_awards']);
+        $window->modules()->create(['module' => AwardService::MODULE_STUDENT_AWARDS]);
 
-        $this->expectException(InvalidArgumentException::class);
+        $award = $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year),
+        );
 
-        $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
+        $this->assertSame(Award::STATUS_APPROVED, $award->status);
     }
 
-    public function test_school_awards_window_does_not_allow_student_award_creation(): void
+    public function test_legacy_school_awards_window_allows_student_award_creation(): void
     {
-        $staff = $this->staffUser();
+        $staff = $this->userWithRole('staff');
         Personnel::factory()->create(['user_id' => $staff->id]);
         $year = AcademicYear::factory()->closed()->create();
         $enrollment = $this->enrollmentInYear($year);
-
         $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
-        $window->modules()->create(['module' => 'school_awards']);
+        $window->modules()->create(['module' => AwardService::MODULE_SCHOOL_AWARDS]);
+
+        $award = $this->service->createStudentAward(
+            $staff,
+            $this->studentAwardData($year),
+            [$enrollment->id],
+        );
+
+        $this->assertSame(Award::STATUS_PUBLISHED, $award->status);
+    }
+
+    public function test_school_awards_window_allows_admin_to_create_approved_award(): void
+    {
+        $admin = $this->userWithRole('admin');
+        Personnel::factory()->create(['user_id' => $admin->id]);
+        $year = $this->closedSchoolYear();
+        $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
+        $window->modules()->create(['module' => AwardService::MODULE_SCHOOL_AWARDS]);
+
+        $award = $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year),
+        );
+
+        $this->assertSame(Award::STATUS_APPROVED, $award->status);
+        $this->assertSame($admin->id, $award->approved_by);
+    }
+
+    public function test_closed_year_without_window_blocks_school_award_creation(): void
+    {
+        $admin = $this->userWithRole('admin');
+        Personnel::factory()->create(['user_id' => $admin->id]);
+        $year = $this->closedSchoolYear();
 
         $this->expectException(InvalidArgumentException::class);
 
-        $this->service->createStudentAward($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลคณิตศาสตร์',
-            'award_level' => Award::LEVEL_SCHOOL,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'โรงเรียน',
-            'award_date' => now()->toDateString(),
-        ], [$enrollment->id]);
-    }
-
-    public function test_school_awards_window_allows_school_award_creation(): void
-    {
-        $staff = $this->staffUser();
-        Personnel::factory()->create(['user_id' => $staff->id]);
-        $year = AcademicYear::factory()->closed()->create();
-
-        $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
-        $window->modules()->create(['module' => 'school_awards']);
-
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $year->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
-
-        $this->assertEquals(Award::STATUS_DRAFT, $award->status);
-    }
-
-    public function test_closed_year_without_review_window_blocks_school_award_approval(): void
-    {
-        $staff = $this->staffUser();
-        $admin = $this->adminUser();
-        $openYear = AcademicYear::factory()->create();
-
-        $award = $this->service->createSchoolAwardDraft($staff, [
-            'academic_year_id' => $openYear->id,
-            'title' => 'รางวัลโรงเรียนดีเด่น',
-            'award_level' => Award::LEVEL_PROVINCE,
-            'result' => 'ชนะเลิศ',
-            'organizer' => 'สพฐ',
-            'award_date' => now()->toDateString(),
-            'school_name_snapshot' => 'โรงเรียนทดสอบ',
-        ]);
-        $this->service->submitSchoolAward($staff, $award);
-
-        $openYear->update(['status' => 'closed']);
-
-        $this->expectException(InvalidArgumentException::class);
-        $this->service->approveSchoolAward($admin, $award->refresh());
+        $this->service->createSchoolAward(
+            $admin,
+            $this->schoolAwardData($year),
+        );
     }
 }

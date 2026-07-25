@@ -4,7 +4,7 @@ namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
 
-class StoreStudentHistoricalEntryWindowRequest extends FormRequest
+class StoreHistoricalEntryWindowRequest extends FormRequest
 {
     public function authorize(): bool
     {
@@ -25,8 +25,8 @@ class StoreStudentHistoricalEntryWindowRequest extends FormRequest
         return [
             'opens_at.required' => 'กรุณาระบุวันและเวลาเปิดรอบ',
             'entry_closes_at.required' => 'กรุณาระบุวันและเวลาปิดรอบ',
-            'entry_closes_at.after' => 'เวลาปิดรอบต้องอยู่หลังเวลาเปิดรอบ',
-            'reason.required' => 'กรุณาระบุเหตุผลที่เปิดแก้ไขข้อมูลย้อนหลัง',
+            'entry_closes_at.after' => 'เวลาปิดรอบต้องอยู่หลังเวลาเปิดรอบและเป็นเวลาในอนาคต',
+            'reason.required' => 'กรุณาระบุเหตุผลที่เปิดบันทึกข้อมูลย้อนหลัง',
             'reason.min' => 'เหตุผลต้องมีอย่างน้อย 5 ตัวอักษร',
             'reason.max' => 'เหตุผลต้องไม่เกิน 2,000 ตัวอักษร',
         ];

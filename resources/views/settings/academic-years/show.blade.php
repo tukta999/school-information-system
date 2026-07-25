@@ -133,7 +133,7 @@
                 @else
                     <div class="d-flex gap-2 align-items-start text-muted">
                         <i class="bi bi-lock-fill mt-1" aria-hidden="true"></i>
-                        <span>ปีนี้อ่านข้อมูลได้ตามปกติ การเพิ่มหรือแก้ไขข้อมูลนักเรียนต้องเปิดรอบย้อนหลังด้านล่าง</span>
+                        <span>ปีนี้อ่านข้อมูลได้ตามปกติ การเพิ่มหรือแก้ไขข้อมูลทุกงานต้องเปิดรอบย้อนหลังทั้งระบบด้านล่าง</span>
                     </div>
                 @endif
             </div>
@@ -142,44 +142,58 @@
 
     @if ($academicYear->isClosed())
         <section class="mb-4">
-            <h2 class="h5 fw-semibold mb-3">เปิดรอบแก้ไขข้อมูลนักเรียนย้อนหลัง</h2>
-            <div class="card p-4">
-                <form method="POST" action="{{ route('settings.academic-years.historical-entry-windows.store', $academicYear) }}">
-                    @csrf
-                    <div class="row g-3">
-                        <div class="col-12 col-md-4">
-                            <label class="form-label" for="opens_at">เปิดรอบเมื่อ</label>
-                            <input type="datetime-local" id="opens_at" name="opens_at"
-                                   value="{{ old('opens_at', now()->format('Y-m-d\TH:i')) }}"
-                                   class="form-control @error('opens_at') is-invalid @enderror" required>
-                            @error('opens_at') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label class="form-label" for="entry_closes_at">ปิดรอบเมื่อ</label>
-                            <input type="datetime-local" id="entry_closes_at" name="entry_closes_at"
-                                   value="{{ old('entry_closes_at', now()->addDays(7)->format('Y-m-d\TH:i')) }}"
-                                   class="form-control @error('entry_closes_at') is-invalid @enderror" required>
-                            @error('entry_closes_at') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                        </div>
-                        <div class="col-12 col-md-4">
-                            <label class="form-label" for="reason">เหตุผล</label>
-                            <input type="text" id="reason" name="reason" value="{{ old('reason') }}"
-                                   maxlength="2000" class="form-control @error('reason') is-invalid @enderror" required>
-                            @error('reason') <div class="invalid-feedback">{{ $message }}</div> @enderror
+            <h2 class="h5 fw-semibold mb-3">รอบบันทึกข้อมูลย้อนหลังทั้งระบบ</h2>
+            @if ($blockingHistoricalWindow)
+                <div class="alert alert-info d-flex align-items-start gap-2" role="status">
+                    <i class="bi bi-unlock-fill mt-1" aria-hidden="true"></i>
+                    <div>
+                        <div class="fw-semibold">มีรอบย้อนหลังที่ยังไม่สิ้นสุด</div>
+                        <div class="small">
+                            {{ $blockingHistoricalWindow->opens_at->format('d/m/Y H:i') }}
+                            ถึง {{ $blockingHistoricalWindow->review_closes_at->format('d/m/Y H:i') }}
+                            รอบนี้ครอบคลุมทุกงานที่ผูกกับปีการศึกษา
                         </div>
                     </div>
-                    <div class="d-flex justify-content-end mt-3">
-                        <button type="submit" class="btn btn-primary">
-                            <i class="bi bi-unlock" aria-hidden="true"></i> เปิดรอบย้อนหลัง
-                        </button>
-                    </div>
-                </form>
-            </div>
+                </div>
+            @else
+                <div class="card p-4">
+                    <form method="POST" action="{{ route('settings.academic-years.historical-entry-windows.store', $academicYear) }}">
+                        @csrf
+                        <div class="row g-3">
+                            <div class="col-12 col-md-4">
+                                <label class="form-label" for="opens_at">เปิดรอบเมื่อ</label>
+                                <input type="datetime-local" id="opens_at" name="opens_at"
+                                       value="{{ old('opens_at', now()->format('Y-m-d\TH:i')) }}"
+                                       class="form-control @error('opens_at') is-invalid @enderror" required>
+                                @error('opens_at') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label" for="entry_closes_at">ปิดรอบเมื่อ</label>
+                                <input type="datetime-local" id="entry_closes_at" name="entry_closes_at"
+                                       value="{{ old('entry_closes_at', now()->addDays(7)->format('Y-m-d\TH:i')) }}"
+                                       class="form-control @error('entry_closes_at') is-invalid @enderror" required>
+                                @error('entry_closes_at') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label" for="reason">เหตุผล</label>
+                                <input type="text" id="reason" name="reason" value="{{ old('reason') }}"
+                                       maxlength="2000" class="form-control @error('reason') is-invalid @enderror" required>
+                                @error('reason') <div class="invalid-feedback">{{ $message }}</div> @enderror
+                            </div>
+                        </div>
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="submit" class="btn btn-primary">
+                                <i class="bi bi-unlock" aria-hidden="true"></i> เปิดรอบย้อนหลังทั้งระบบ
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            @endif
         </section>
     @endif
 
     <section>
-        <h2 class="h5 fw-semibold mb-3">ประวัติรอบแก้ไขข้อมูลนักเรียน</h2>
+        <h2 class="h5 fw-semibold mb-3">ประวัติรอบบันทึกข้อมูลย้อนหลังทั้งระบบ</h2>
         <div class="card overflow-hidden">
             <div class="table-responsive">
                 <table class="table align-middle mb-0">
@@ -217,7 +231,7 @@
                             </tr>
                         @empty
                             <tr>
-                                <td colspan="5" class="text-center text-muted py-4">ยังไม่มีประวัติการเปิดรอบย้อนหลัง</td>
+                                <td colspan="5" class="text-center text-muted py-4">ยังไม่มีประวัติการเปิดรอบย้อนหลังทั้งระบบ</td>
                             </tr>
                         @endforelse
                     </tbody>

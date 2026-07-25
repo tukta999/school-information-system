@@ -18,7 +18,25 @@
     $photoRemain = $photoMax - $existingPhotos->count();
     $docRemain   = $maxDocs - $existingDocs->count();
     $videoRemain = $videoMax - $existingVideos->count();
+    $showClosedYearReason ??= false;
+    $selectedYearId = old('academic_year_id', $award?->academic_year_id ?? optional($currentYear ?? null)->id);
+    $selectedYear = $award?->academicYear ?? collect($academicYears ?? [])->firstWhere('id', (int) $selectedYearId);
+    $requiresAttachmentReason = $showClosedYearReason && $selectedYear?->isClosed();
 @endphp
+
+@if ($showClosedYearReason)
+    <div id="closedYearAttachmentReason"
+         class="border-start border-warning border-4 bg-light px-3 py-3 mb-4 {{ $requiresAttachmentReason ? '' : 'd-none' }}">
+        <label for="closedYearAttachmentReasonInput" class="form-label fw-medium mb-1">
+            เหตุผลการแก้ไขไฟล์แนบในปีการศึกษาที่ปิดแล้ว
+        </label>
+        <textarea id="closedYearAttachmentReasonInput" name="reason" rows="2" maxlength="1000"
+                  class="form-control @error('reason') is-invalid @enderror">{{ old('reason') }}</textarea>
+        @error('reason')
+            <div class="invalid-feedback">{{ $message }}</div>
+        @enderror
+    </div>
+@endif
 
 {{-- ============ ภาพถ่าย ============ --}}
 <div class="card mb-4">
@@ -49,7 +67,8 @@
                                     data-confirm-title="ยืนยันการลบภาพ"
                                     data-confirm-message="ต้องการลบภาพนี้หรือไม่"
                                     data-confirm-action="{{ route($destroyRouteName, [$award, $att]) }}"
-                                    data-confirm-method="DELETE">
+                                    data-confirm-method="DELETE"
+                                    @if ($requiresAttachmentReason) data-confirm-reason-required="true" @endif>
                                     <i class="bi bi-x"></i>
                                 </button>
                             @endif
@@ -111,7 +130,8 @@
                                     data-confirm-title="ยืนยันการลบไฟล์"
                                     data-confirm-message="ต้องการลบไฟล์นี้หรือไม่"
                                     data-confirm-action="{{ route($destroyRouteName, [$award, $att]) }}"
-                                    data-confirm-method="DELETE">
+                                    data-confirm-method="DELETE"
+                                    @if ($requiresAttachmentReason) data-confirm-reason-required="true" @endif>
                                     <i class="bi bi-trash"></i>
                                 </button>
                             @endif
@@ -172,7 +192,8 @@
                             data-confirm-title="ยืนยันการลบวิดีโอ"
                             data-confirm-message="ต้องการลบวิดีโอนี้หรือไม่"
                             data-confirm-action="{{ route($destroyRouteName, [$award, $vid]) }}"
-                            data-confirm-method="DELETE">
+                            data-confirm-method="DELETE"
+                            @if ($requiresAttachmentReason) data-confirm-reason-required="true" @endif>
                             <i class="bi bi-trash"></i>
                         </button>
                     @endif

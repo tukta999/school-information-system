@@ -157,7 +157,7 @@ class AcademicYearManagementControllerTest extends TestCase
         $this->assertNull($year->fresh()->start_date);
     }
 
-    public function test_super_admin_can_open_and_cancel_student_historical_window(): void
+    public function test_super_admin_can_open_and_cancel_global_historical_window(): void
     {
         $superAdmin = $this->userWithRole('super_admin');
         $year = AcademicYear::create([
@@ -170,7 +170,7 @@ class AcademicYearManagementControllerTest extends TestCase
             ->post(route('settings.academic-years.historical-entry-windows.store', $year), [
                 'opens_at' => now()->subMinute()->format('Y-m-d H:i:s'),
                 'entry_closes_at' => now()->addDays(7)->format('Y-m-d H:i:s'),
-                'reason' => 'นำเข้าข้อมูลนักเรียนย้อนหลังครั้งแรก',
+                'reason' => 'เปิดบันทึกข้อมูลย้อนหลังทั้งระบบ',
             ])
             ->assertRedirect()
             ->assertSessionHas('success');
@@ -180,10 +180,21 @@ class AcademicYearManagementControllerTest extends TestCase
         $this->assertSame(HistoricalEntryWindow::SCOPE_ALL, $window->scope_type);
         $this->assertSame($superAdmin->id, $window->created_by);
         $this->assertTrue($window->entry_closes_at->equalTo($window->review_closes_at));
-        $this->assertDatabaseHas('historical_entry_window_modules', [
-            'historical_entry_window_id' => $window->id,
-            'module' => 'students',
-        ]);
+        $this->assertEqualsCanonicalizing(
+            HistoricalEntryWindow::ALLOWED_MODULES,
+            $window->modules()->pluck('module')->all(),
+        );
+
+        $calendar = app(AcademicCalendarService::class);
+        foreach (HistoricalEntryWindow::ALLOWED_MODULES as $module) {
+            $this->assertTrue($calendar->canEnterHistoricalData($superAdmin, $year->id, null, $module));
+        }
+
+        $this->actingAs($superAdmin)
+            ->get(route('settings.academic-years.show', $year))
+            ->assertOk()
+            ->assertSee('มีรอบย้อนหลังที่ยังไม่สิ้นสุด')
+            ->assertDontSee('name="opens_at"', false);
 
         $this->actingAs($superAdmin)
             ->patch(route('settings.academic-years.historical-entry-windows.cancel', [$year, $window]), [
@@ -195,6 +206,10 @@ class AcademicYearManagementControllerTest extends TestCase
         $window->refresh();
         $this->assertNotNull($window->cancelled_at);
         $this->assertSame($superAdmin->id, $window->cancelled_by);
+
+        foreach (HistoricalEntryWindow::ALLOWED_MODULES as $module) {
+            $this->assertFalse($calendar->canEnterHistoricalData($superAdmin, $year->id, null, $module));
+        }
     }
 
     public function test_setup_year_student_changes_are_limited_to_super_admin(): void

@@ -70,6 +70,10 @@ class HistoricalEntryWindowTest extends TestCase
         ], ['projects']);
 
         $this->assertDatabaseHas('historical_entry_windows', ['id' => $window->id]);
+        $this->assertEqualsCanonicalizing(
+            HistoricalEntryWindow::ALLOWED_MODULES,
+            $window->modules()->pluck('module')->all(),
+        );
     }
 
     public function test_admin_cannot_manage_windows(): void
@@ -204,10 +208,8 @@ class HistoricalEntryWindowTest extends TestCase
         ], ['projects']);
     }
 
-    public function test_module_must_be_in_allowlist(): void
+    public function test_overlapping_window_is_blocked_for_whole_academic_year(): void
     {
-        $this->expectException(\InvalidArgumentException::class);
-
         $this->actingAsSuperAdmin();
         $year = AcademicYear::factory()->closed()->create();
 
@@ -219,7 +221,29 @@ class HistoricalEntryWindowTest extends TestCase
             'entry_closes_at' => now()->addDays(5),
             'review_closes_at' => now()->addDays(10),
             'reason' => 'เหตุผล',
-        ], ['position_promotion']);
+        ], ['projects']);
+
+        $this->expectException(\InvalidArgumentException::class);
+
+        $this->service->openWindow([
+            'academic_year_id' => $year->id,
+            'academic_term_id' => null,
+            'scope_type' => HistoricalEntryWindow::SCOPE_ALL,
+            'opens_at' => now()->addDay(),
+            'entry_closes_at' => now()->addDays(6),
+            'review_closes_at' => now()->addDays(11),
+            'reason' => 'รอบที่มีช่วงเวลาทับซ้อน',
+        ], ['school_awards']);
+    }
+
+    public function test_unknown_module_cannot_use_global_window(): void
+    {
+        $year = AcademicYear::factory()->closed()->create();
+        HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
+        $user = User::factory()->create();
+        Personnel::factory()->create(['user_id' => $user->id]);
+
+        $this->assertFalse($this->service->canEnter($user, $year, null, 'position_promotion'));
     }
 
     // --- Status calculation ---
@@ -436,9 +460,9 @@ class HistoricalEntryWindowTest extends TestCase
         $this->assertFalse($this->service->canEnter($otherUser, $year, null, 'projects'));
     }
 
-    // --- Module outside scope ---
+    // --- Global module coverage ---
 
-    public function test_module_outside_window_scope_is_denied(): void
+    public function test_legacy_module_window_applies_to_every_supported_module(): void
     {
         $year = AcademicYear::factory()->closed()->create();
         $window = HistoricalEntryWindow::factory()->create(['academic_year_id' => $year->id]);
@@ -447,7 +471,9 @@ class HistoricalEntryWindowTest extends TestCase
         $user = User::factory()->create();
         Personnel::factory()->create(['user_id' => $user->id]);
 
-        $this->assertFalse($this->service->canEnter($user, $year, null, 'trainings'));
+        foreach (HistoricalEntryWindow::ALLOWED_MODULES as $module) {
+            $this->assertTrue($this->service->canEnter($user, $year, null, $module));
+        }
     }
 
     // --- Entry vs review period ---
@@ -518,7 +544,8 @@ class HistoricalEntryWindowTest extends TestCase
         $calendarService = app(AcademicCalendarService::class);
 
         $this->assertTrue($calendarService->canEnterHistoricalData($user, $year->id, null, 'projects'));
-        $this->assertFalse($calendarService->canEnterHistoricalData($user, $year->id, null, 'trainings'));
+        $this->assertTrue($calendarService->canEnterHistoricalData($user, $year->id, null, 'trainings'));
+        $this->assertTrue($calendarService->canEnterHistoricalData($user, $year->id, null, 'school_awards'));
     }
 
     public function test_academic_calendar_service_uses_normal_rules_for_open_year(): void

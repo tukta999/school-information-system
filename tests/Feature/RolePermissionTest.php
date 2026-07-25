@@ -96,7 +96,7 @@ class RolePermissionTest extends TestCase
         $this->assertTrue($staff->hasPermissionTo('awards.students.view'));
         $this->assertTrue($staff->hasPermissionTo('awards.students.manage-own'));
         $this->assertTrue($staff->hasPermissionTo('awards.school.view'));
-        $this->assertTrue($staff->hasPermissionTo('awards.school.manage-own'));
+        $this->assertFalse($staff->hasPermissionTo('awards.school.manage-own'));
 
         $this->assertFalse($staff->hasPermissionTo('users.view'));
         $this->assertFalse($staff->hasPermissionTo('reports.view'));
@@ -110,7 +110,7 @@ class RolePermissionTest extends TestCase
         $this->assertFalse($staff->hasPermissionTo('awards.school.manage-all'));
         $this->assertFalse($staff->hasPermissionTo('awards.school.approve'));
 
-        $this->assertEquals(9, $staff->permissions->count());
+        $this->assertEquals(8, $staff->permissions->count());
     }
 
     public function test_executive_has_correct_permissions(): void
@@ -258,7 +258,7 @@ class RolePermissionTest extends TestCase
 
         // ตรวจสอบว่าสิทธิ์ยังคงถูกต้อง
         $staff = Role::findByName('staff');
-        $this->assertEquals(9, $staff->permissions->count());
+        $this->assertEquals(8, $staff->permissions->count());
 
         $admin = Role::findByName('admin');
         $this->assertEquals(33, $admin->permissions->count());

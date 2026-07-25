@@ -3,10 +3,15 @@
 namespace App\Http\Controllers;
 
 use App\Models\Personnel;
+use App\Services\SchoolContextService;
 use Illuminate\Http\Request;
 
 class AwardPersonnelSearchController extends Controller
 {
+    public function __construct(
+        private SchoolContextService $schoolContextService,
+    ) {}
+
     public function search(Request $request)
     {
         abort_unless(
@@ -15,8 +20,13 @@ class AwardPersonnelSearchController extends Controller
         );
 
         $search = (string) $request->input('q', '');
+        $school = $this->schoolContextService->getDefaultSchool();
 
-        $query = Personnel::query()->where('status', 'active');
+        abort_unless($school, 409, 'กรุณากำหนดสถานศึกษาเริ่มต้นที่เปิดใช้งานก่อนค้นหาบุคลากร');
+
+        $query = Personnel::query()
+            ->where('school_id', $school->id)
+            ->where('status', 'active');
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {

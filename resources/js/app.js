@@ -119,6 +119,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const confirmTitle   = document.getElementById('confirmModalTitle');
         const confirmMessage = document.getElementById('confirmModalMessage');
         const confirmMethod  = document.getElementById('confirmModalMethod');
+        const confirmReasonWrap = document.getElementById('confirmModalReasonWrap');
+        const confirmReason = document.getElementById('confirmModalReason');
 
         document.querySelectorAll('[data-confirm-modal]').forEach((trigger) => {
             trigger.addEventListener('click', () => {
@@ -126,6 +128,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 confirmTitle.textContent   = trigger.getAttribute('data-confirm-title')   || 'ยืนยันการทำรายการ';
                 confirmMessage.textContent = trigger.getAttribute('data-confirm-message') || 'ต้องการดำเนินการนี้หรือไม่';
                 confirmMethod.value     = trigger.getAttribute('data-confirm-method')  || 'POST';
+                const reasonRequired = trigger.getAttribute('data-confirm-reason-required') === 'true';
+                confirmReasonWrap?.classList.toggle('d-none', !reasonRequired);
+                if (confirmReason) {
+                    confirmReason.required = reasonRequired;
+                    confirmReason.value = '';
+                }
                 confirmModal.show();
             });
         });

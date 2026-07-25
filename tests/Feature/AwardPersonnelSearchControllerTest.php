@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Personnel;
+use App\Models\School;
 use App\Models\User;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -11,10 +13,13 @@ class AwardPersonnelSearchControllerTest extends TestCase
 {
     use RefreshDatabase;
 
+    private School $school;
+
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
+        $this->school = School::query()->default()->active()->firstOrFail();
     }
 
     public function test_guest_cannot_search_personnel(): void
@@ -26,7 +31,11 @@ class AwardPersonnelSearchControllerTest extends TestCase
     {
         $user = User::factory()->create();
         $user->assignRole('executive');
-        Personnel::factory()->create(['first_name_th' => 'สมชาย', 'status' => 'active']);
+        Personnel::factory()->create([
+            'school_id' => $this->school->id,
+            'first_name_th' => 'สมชาย',
+            'status' => 'active',
+        ]);
 
         $response = $this->actingAs($user)->get(route('awards.personnel.search', ['q' => 'สมชาย']));
 
@@ -38,11 +47,44 @@ class AwardPersonnelSearchControllerTest extends TestCase
     {
         $user = User::factory()->create();
         $user->assignRole('staff');
-        $personnel = Personnel::factory()->create(['status' => 'active']);
+        $personnel = Personnel::factory()->create([
+            'school_id' => $this->school->id,
+            'status' => 'active',
+        ]);
 
         $response = $this->actingAs($user)->get(route('awards.personnel.search', ['q' => $personnel->staff_code]));
 
         $response->assertOk();
         $response->assertJsonFragment(['staff_code' => $personnel->staff_code]);
+    }
+
+    public function test_search_excludes_inactive_and_other_school_personnel(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('staff');
+        $otherSchool = School::factory()->create();
+
+        Personnel::factory()->create([
+            'school_id' => $this->school->id,
+            'first_name_th' => 'ค้นหาเจอ',
+            'status' => 'active',
+        ]);
+        Personnel::factory()->create([
+            'school_id' => $this->school->id,
+            'first_name_th' => 'ค้นหาไม่เจอคนปิด',
+            'status' => 'inactive',
+        ]);
+        Personnel::factory()->create([
+            'school_id' => $otherSchool->id,
+            'first_name_th' => 'ค้นหาไม่เจอโรงเรียนอื่น',
+            'status' => 'active',
+        ]);
+
+        $response = $this->actingAs($user)->get(route('awards.personnel.search', ['q' => 'ค้นหา']));
+
+        $response->assertOk()
+            ->assertJsonFragment(['first_name' => 'ค้นหาเจอ'])
+            ->assertJsonMissing(['first_name' => 'ค้นหาไม่เจอคนปิด'])
+            ->assertJsonMissing(['first_name' => 'ค้นหาไม่เจอโรงเรียนอื่น']);
     }
 }

@@ -161,3 +161,52 @@ test('all academic years remains an explicit query parameter', () => {
         globalThis.FormData = OriginalFormData;
     }
 });
+
+test('custom school award fields trigger automatic searches', () => {
+    elements.clear();
+
+    const form = fakeElement();
+    const container = fakeElement();
+    const status = fakeElement();
+    const query = fakeElement('');
+    const clear = fakeElement();
+    const academicYear = fakeElement('10', ['10', '11']);
+    const awardLevel = fakeElement('', ['', 'school', 'national']);
+
+    elements.set('schoolForm', form);
+    elements.set('schoolResults', container);
+    elements.set('schoolStatus', status);
+    elements.set('schoolQuery', query);
+    elements.set('schoolClear', clear);
+    elements.set('schoolYear', academicYear);
+    elements.set('schoolLevel', awardLevel);
+
+    const search = new StudentAwardSearch({
+        dataset: {
+            searchUrl: 'http://localhost/awards/school',
+            formId: 'schoolForm',
+            resultsId: 'schoolResults',
+            statusId: 'schoolStatus',
+            queryId: 'schoolQuery',
+            clearId: 'schoolClear',
+            fieldMap: JSON.stringify({
+                q: 'schoolQuery',
+                academic_year_id: 'schoolYear',
+                award_level: 'schoolLevel',
+            }),
+            changeFields: 'schoolYear,schoolLevel',
+        },
+    });
+    const calls = [];
+    search.search = page => calls.push(page);
+
+    academicYear.handlers.change();
+    awardLevel.handlers.change();
+
+    assert.deepEqual(search.fieldMap, {
+        q: 'schoolQuery',
+        academic_year_id: 'schoolYear',
+        award_level: 'schoolLevel',
+    });
+    assert.deepEqual(calls, [1, 1]);
+});

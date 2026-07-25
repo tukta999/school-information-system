@@ -2,11 +2,14 @@
 
 namespace App\Services;
 
+use App\Models\AcademicYear;
 use App\Models\Award;
 use App\Models\AwardStudentRecipient;
+use App\Models\OrganizationalUnit;
 use App\Models\Personnel;
 use App\Models\StudentEnrollment;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -18,8 +21,10 @@ class AwardService
 
     public function __construct(
         private ?AcademicCalendarService $academicCalendarService = null,
+        private ?SchoolContextService $schoolContextService = null,
     ) {
         $this->academicCalendarService ??= app(AcademicCalendarService::class);
+        $this->schoolContextService ??= app(SchoolContextService::class);
     }
 
     public function createStudentAward(User $actor, array $data, array $studentEnrollmentIds, array $personnelEntries = []): Award
@@ -83,9 +88,10 @@ class AwardService
     public function createSchoolAward(User $actor, array $data, array $personnelEntries = []): Award
     {
         $this->authorizeSchoolAwardManager($actor);
+        [$data, $schoolId] = $this->prepareSchoolAwardData($data);
         $this->assertCanEnter($actor, (int) $data['academic_year_id'], self::MODULE_SCHOOL_AWARDS);
 
-        return DB::transaction(function () use ($data, $personnelEntries, $actor) {
+        return DB::transaction(function () use ($data, $personnelEntries, $actor, $schoolId) {
             $award = Award::create([
                 ...$data,
                 'award_type' => Award::TYPE_SCHOOL,
@@ -96,7 +102,7 @@ class AwardService
                 'updated_by' => $actor->id,
             ]);
 
-            $this->syncPersonnel($award, $personnelEntries);
+            $this->syncPersonnel($award, $personnelEntries, $schoolId);
 
             return $award;
         });
@@ -105,9 +111,10 @@ class AwardService
     public function updateSchoolAward(User $actor, Award $award, array $data, array $personnelEntries = []): Award
     {
         $this->authorizeSchoolAwardManager($actor);
+        [$data, $schoolId] = $this->prepareSchoolAwardData($data, $award);
         $this->assertCanEnter($actor, (int) ($data['academic_year_id'] ?? $award->academic_year_id), self::MODULE_SCHOOL_AWARDS);
 
-        return DB::transaction(function () use ($award, $data, $personnelEntries, $actor) {
+        return DB::transaction(function () use ($award, $data, $personnelEntries, $actor, $schoolId) {
             $award->update([
                 ...$data,
                 'status' => Award::STATUS_APPROVED,
@@ -116,7 +123,7 @@ class AwardService
                 'updated_by' => $actor->id,
             ]);
 
-            $this->syncPersonnel($award, $personnelEntries);
+            $this->syncPersonnel($award, $personnelEntries, $schoolId);
 
             return $award;
         });
@@ -125,6 +132,7 @@ class AwardService
     public function deleteSchoolAward(User $actor, Award $award): void
     {
         $this->authorizeSchoolAwardManager($actor);
+        $this->assertSchoolAwardBelongsToDefaultSchool($award);
         $this->assertCanEnter($actor, $award->academic_year_id, self::MODULE_SCHOOL_AWARDS);
 
         DB::transaction(function () use ($award) {
@@ -164,13 +172,17 @@ class AwardService
         }
     }
 
-    private function syncPersonnel(Award $award, array $personnelEntries): void
+    private function syncPersonnel(Award $award, array $personnelEntries, ?int $schoolId = null): void
     {
         $syncData = [];
 
         foreach ($personnelEntries as $entry) {
             $personnelId = (int) ($entry['personnel_id'] ?? 0);
-            $personnel = $personnelId ? Personnel::find($personnelId) : null;
+            $personnel = $personnelId
+                ? Personnel::query()
+                    ->when($schoolId, fn ($query) => $query->where('school_id', $schoolId))
+                    ->find($personnelId)
+                : null;
 
             if (! $personnel) {
                 throw new InvalidArgumentException('The selected personnel does not exist.');
@@ -185,6 +197,72 @@ class AwardService
         }
 
         $award->personnel()->sync($syncData);
+    }
+
+    private function prepareSchoolAwardData(array $data, ?Award $award = null): array
+    {
+        $school = $this->schoolContextService->getDefaultSchool();
+
+        if (! $school) {
+            throw new InvalidArgumentException('An active default school is required to manage school awards.');
+        }
+
+        if ($award) {
+            $this->assertSchoolAwardBelongsToDefaultSchool($award);
+        }
+
+        $academicYearId = (int) ($data['academic_year_id'] ?? $award?->academic_year_id);
+        $academicYear = AcademicYear::validYear()
+            ->where('school_id', $school->id)
+            ->find($academicYearId);
+
+        if (! $academicYear) {
+            throw new InvalidArgumentException('The selected academic year does not belong to the default school.');
+        }
+
+        if (! empty($data['organizational_unit_id'])) {
+            $unitExists = OrganizationalUnit::query()
+                ->whereKey($data['organizational_unit_id'])
+                ->where('school_id', $school->id)
+                ->exists();
+
+            if (! $unitExists) {
+                throw new InvalidArgumentException('The selected organizational unit does not belong to the default school.');
+            }
+        }
+
+        if (empty($data['award_date'])) {
+            throw new InvalidArgumentException('An award date is required.');
+        }
+
+        $awardDate = CarbonImmutable::parse($data['award_date'])->startOfDay();
+
+        if ($academicYear->start_date && $awardDate->lt($academicYear->start_date->startOfDay())) {
+            throw new InvalidArgumentException('The award date must be within the selected academic year.');
+        }
+
+        if ($academicYear->end_date && $awardDate->gt($academicYear->end_date->endOfDay())) {
+            throw new InvalidArgumentException('The award date must be within the selected academic year.');
+        }
+
+        $data['academic_year_id'] = $academicYear->id;
+        $data['school_name_snapshot'] = $award?->school_name_snapshot ?: $school->name_th;
+
+        if (($data['award_level'] ?? null) !== Award::LEVEL_OTHER) {
+            $data['award_level_other'] = null;
+        }
+
+        return [$data, $school->id];
+    }
+
+    private function assertSchoolAwardBelongsToDefaultSchool(Award $award): void
+    {
+        $school = $this->schoolContextService->getDefaultSchool();
+        $award->loadMissing('academicYear');
+
+        if (! $school || ! $award->academicYear || (int) $award->academicYear->school_id !== $school->id) {
+            throw new InvalidArgumentException('The school award does not belong to the default school.');
+        }
     }
 
     private function authorizeCanCreate(User $actor, string $ownPermission, string $allPermission): void
@@ -224,5 +302,4 @@ class AwardService
             throw new InvalidArgumentException('This award cannot be entered for the given academic year.');
         }
     }
-
 }

@@ -14,8 +14,13 @@
                     <h5 class="modal-title" id="confirmModalTitle">ยืนยันการทำรายการ</h5>
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
                 </div>
-                <div class="modal-body" id="confirmModalMessage">
-                    ต้องการดำเนินการนี้หรือไม่
+                <div class="modal-body">
+                    <p id="confirmModalMessage" class="mb-0">ต้องการดำเนินการนี้หรือไม่</p>
+                    <div id="confirmModalReasonWrap" class="d-none mt-3">
+                        <label for="confirmModalReason" class="form-label">เหตุผล</label>
+                        <textarea id="confirmModalReason" name="reason" class="form-control"
+                                  rows="3" maxlength="1000"></textarea>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">ยกเลิก</button>

@@ -42,16 +42,26 @@ class AcademicYearController extends Controller
         $academicYear->loadCount(['classGroups', 'studentEnrollments']);
 
         $historicalWindows = $academicYear->historicalEntryWindows()
-            ->whereHas('modules', fn ($query) => $query->where('module', 'students'))
             ->with(['createdByUser', 'cancelledByUser'])
             ->orderByDesc('opens_at')
             ->get();
+
+        $blockingHistoricalWindow = $historicalWindows->first(fn (HistoricalEntryWindow $window) => in_array(
+            $window->status(),
+            [
+                HistoricalEntryWindow::STATUS_SCHEDULED,
+                HistoricalEntryWindow::STATUS_ACTIVE,
+                HistoricalEntryWindow::STATUS_ENTRY_CLOSED,
+            ],
+            true,
+        ));
 
         return view('settings.academic-years.show', [
             'academicYear' => $academicYear,
             'currentYear' => $this->academicCalendarService->getCurrentYear(),
             'otherOpenYear' => AcademicYear::query()->open()->whereKeyNot($academicYear->id)->first(),
             'historicalWindows' => $historicalWindows,
+            'blockingHistoricalWindow' => $blockingHistoricalWindow,
             'windowStatusLabels' => [
                 HistoricalEntryWindow::STATUS_SCHEDULED => 'รอเปิด',
                 HistoricalEntryWindow::STATUS_ACTIVE => 'กำลังเปิดรับข้อมูล',
