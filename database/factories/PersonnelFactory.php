@@ -29,6 +29,8 @@ class PersonnelFactory extends Factory
             'government_service_start_date' => fake()->date(),
             'school_start_date' => fake()->date(),
             'status' => 'active',
+            'employment_status' => Personnel::EMPLOYMENT_STATUS_NORMAL,
+            'is_foreign_teacher' => false,
         ];
     }
 

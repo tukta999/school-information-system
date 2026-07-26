@@ -7,6 +7,7 @@ use App\Http\Controllers\ClassGroupController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HistoricalEntryWindowController;
 use App\Http\Controllers\OrganizationalUnitController;
+use App\Http\Controllers\PersonnelController;
 use App\Http\Controllers\PositionController;
 use App\Http\Controllers\SchoolAwardController;
 use App\Http\Controllers\SchoolController;
@@ -160,6 +161,19 @@ Route::middleware(['auth', 'can:academic-ranks.manage'])
         Route::get('/{academicRank}/edit', [AcademicRankController::class, 'edit'])->name('edit');
         Route::put('/{academicRank}', [AcademicRankController::class, 'update'])->name('update');
         Route::patch('/{academicRank}/toggle-active', [AcademicRankController::class, 'toggleActive'])->name('toggle-active');
+    });
+
+Route::middleware(['auth', 'can:personnel.manage'])
+    ->prefix('settings/personnel')
+    ->name('settings.personnel.')
+    ->group(function () {
+        Route::get('/', [PersonnelController::class, 'index'])->name('index');
+        Route::get('/create', [PersonnelController::class, 'create'])->name('create');
+        Route::post('/', [PersonnelController::class, 'store'])->name('store');
+        Route::get('/{personnel}/photo', [PersonnelController::class, 'photo'])->name('photo');
+        Route::get('/{personnel}/edit', [PersonnelController::class, 'edit'])->name('edit');
+        Route::put('/{personnel}', [PersonnelController::class, 'update'])->name('update');
+        Route::patch('/{personnel}/toggle-active', [PersonnelController::class, 'toggleActive'])->name('toggle-active');
     });
 
 Route::middleware(['auth', 'can:academic-years.manage'])

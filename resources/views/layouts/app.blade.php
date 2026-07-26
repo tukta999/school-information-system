@@ -66,6 +66,15 @@
                     </a>
                 @endcan
 
+                @can('personnel.manage')
+                    <a href="{{ route('settings.personnel.index') }}"
+                       class="nav-link {{ request()->routeIs('settings.personnel.*') ? 'active' : '' }}"
+                       data-label="บุคลากร">
+                        <i class="bi bi-person-vcard"></i>
+                        <span class="nav-label">บุคลากร</span>
+                    </a>
+                @endcan
+
                 @canany(['awards.students.view', 'awards.school.view'])
                     <div class="sidebar-section">รางวัล</div>
                     @can('awards.students.view')

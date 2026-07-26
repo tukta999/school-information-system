@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
+use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -9,6 +12,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Crypt;
 
@@ -27,14 +33,52 @@ use Illuminate\Support\Facades\Crypt;
     'phone',
     'official_email',
     'government_service_start_date',
+    'government_service_end_date',
     'school_start_date',
     'status',
+    'employment_status',
+    'is_foreign_teacher',
     'school_id',
 ])]
 #[Hidden(['citizen_id_encrypted', 'citizen_id_hash'])]
 class Personnel extends Model
 {
     use HasFactory, SoftDeletes;
+
+    public const GENDER_MALE = 'male';
+
+    public const GENDER_FEMALE = 'female';
+
+    public const GENDERS = [
+        self::GENDER_MALE,
+        self::GENDER_FEMALE,
+    ];
+
+    public const EMPLOYMENT_STATUS_NORMAL = 'normal';
+
+    public const EMPLOYMENT_STATUS_RETIRED = 'retired';
+
+    public const EMPLOYMENT_STATUS_TRANSFERRED = 'transferred';
+
+    public const EMPLOYMENT_STATUS_RESIGNED = 'resigned';
+
+    public const EMPLOYMENT_STATUS_DECEASED = 'deceased';
+
+    public const EMPLOYMENT_STATUSES = [
+        self::EMPLOYMENT_STATUS_NORMAL,
+        self::EMPLOYMENT_STATUS_RETIRED,
+        self::EMPLOYMENT_STATUS_TRANSFERRED,
+        self::EMPLOYMENT_STATUS_RESIGNED,
+        self::EMPLOYMENT_STATUS_DECEASED,
+    ];
+
+    public const EMPLOYMENT_STATUS_LABELS = [
+        self::EMPLOYMENT_STATUS_NORMAL => 'ปกติ',
+        self::EMPLOYMENT_STATUS_RETIRED => 'เกษียณ',
+        self::EMPLOYMENT_STATUS_TRANSFERRED => 'ย้าย',
+        self::EMPLOYMENT_STATUS_RESIGNED => 'ลาออก',
+        self::EMPLOYMENT_STATUS_DECEASED => 'เสียชีวิต',
+    ];
 
     protected $table = 'personnel';
 
@@ -43,7 +87,9 @@ class Personnel extends Model
         return [
             'birth_date' => 'date',
             'government_service_start_date' => 'date',
+            'government_service_end_date' => 'date',
             'school_start_date' => 'date',
+            'is_foreign_teacher' => 'boolean',
         ];
     }
 
@@ -67,14 +113,14 @@ class Personnel extends Model
         return $this->hasMany(PersonnelPositionHistory::class);
     }
 
-    public function currentPosition()
+    public function currentPosition(): HasOne
     {
         return $this->hasOne(PersonnelPositionHistory::class)
             ->where(function ($query) {
                 $query->whereNull('end_date')
-                    ->orWhere('end_date', '>', now());
+                    ->orWhereDate('end_date', '>=', today());
             })
-            ->where('start_date', '<=', now())
+            ->whereDate('start_date', '<=', today())
             ->latest('start_date');
     }
 
@@ -83,11 +129,23 @@ class Personnel extends Model
         return $this->hasMany(PersonnelRankHistory::class);
     }
 
-    public function currentAcademicRank()
+    public function currentAcademicRank(): HasOne
     {
         return $this->hasOne(PersonnelRankHistory::class)
-            ->where('effective_date', '<=', now())
+            ->whereDate('effective_date', '<=', today())
             ->latest('effective_date');
+    }
+
+    public function currentPrimaryUnitAssignment(): HasOne
+    {
+        return $this->hasOne(PersonnelUnitAssignment::class)
+            ->where('is_primary', true)
+            ->whereDate('start_date', '<=', today())
+            ->where(function ($query) {
+                $query->whereNull('end_date')
+                    ->orWhereDate('end_date', '>=', today());
+            })
+            ->latest('start_date');
     }
 
     public function educationRecords(): HasMany
@@ -124,9 +182,73 @@ class Personnel extends Model
         return $query->where('status', 'active');
     }
 
+    public function employmentStatusLabel(): string
+    {
+        return self::EMPLOYMENT_STATUS_LABELS[$this->employment_status] ?? 'ไม่ระบุ';
+    }
+
     public function school(): BelongsTo
     {
         return $this->belongsTo(School::class);
+    }
+
+    public function attachments(): MorphMany
+    {
+        return $this->morphMany(Attachment::class, 'attachable');
+    }
+
+    public function profilePhoto(): MorphOne
+    {
+        return $this->morphOne(Attachment::class, 'attachable')
+            ->where('category', 'image')
+            ->where('is_cover', true)
+            ->latestOfMany();
+    }
+
+    public function retirementDate(): ?CarbonImmutable
+    {
+        if (! $this->birth_date) {
+            return null;
+        }
+
+        $sixtiethBirthday = CarbonImmutable::instance($this->birth_date)
+            ->startOfDay()
+            ->addYearsNoOverflow(60);
+        $retirementDate = CarbonImmutable::create(
+            $sixtiethBirthday->year,
+            9,
+            30,
+            0,
+            0,
+            0,
+            $sixtiethBirthday->timezone,
+        );
+
+        return $sixtiethBirthday->greaterThan($retirementDate)
+            ? $retirementDate->addYear()
+            : $retirementDate;
+    }
+
+    public function governmentServiceDuration(?CarbonInterface $asOf = null): ?CarbonInterval
+    {
+        if (! $this->government_service_start_date) {
+            return null;
+        }
+
+        $startDate = CarbonImmutable::instance($this->government_service_start_date)->startOfDay();
+        $calculationDate = $this->government_service_end_date
+            ? CarbonImmutable::instance($this->government_service_end_date)->startOfDay()
+            : CarbonImmutable::instance($asOf ?? now())->startOfDay();
+
+        if (! $this->government_service_end_date && ($retirementDate = $this->retirementDate())) {
+            $calculationDate = $calculationDate->min($retirementDate);
+        }
+
+        if ($calculationDate->lessThan($startDate)) {
+            return CarbonInterval::seconds(0);
+        }
+
+        return $startDate->diffAsCarbonInterval($calculationDate, true);
     }
 
     public function setCitizenIdAttribute(?string $value): void

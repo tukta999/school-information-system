@@ -81,7 +81,8 @@ class RolePermissionTest extends TestCase
         $this->assertDatabaseHas('permissions', ['name' => 'organizational-units.manage']);
         $this->assertDatabaseHas('permissions', ['name' => 'positions.manage']);
         $this->assertDatabaseHas('permissions', ['name' => 'academic-ranks.manage']);
-        $this->assertEquals(40, Permission::count());
+        $this->assertDatabaseHas('permissions', ['name' => 'personnel.manage']);
+        $this->assertEquals(41, Permission::count());
     }
 
     public function test_staff_has_correct_permissions(): void
@@ -254,7 +255,7 @@ class RolePermissionTest extends TestCase
 
         // ตรวจสอบว่าไม่มีข้อมูลซ้ำ
         $this->assertEquals(4, Role::count());
-        $this->assertEquals(40, Permission::count());
+        $this->assertEquals(41, Permission::count());
 
         // ตรวจสอบว่าสิทธิ์ยังคงถูกต้อง
         $staff = Role::findByName('staff');

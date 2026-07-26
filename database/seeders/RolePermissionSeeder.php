@@ -66,6 +66,7 @@ class RolePermissionSeeder extends Seeder
         Permission::firstOrCreate(['name' => 'organizational-units.manage']);
         Permission::firstOrCreate(['name' => 'positions.manage']);
         Permission::firstOrCreate(['name' => 'academic-ranks.manage']);
+        Permission::firstOrCreate(['name' => 'personnel.manage']);
 
         // สร้าง Roles และกำหนดสิทธิ์
 

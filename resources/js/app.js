@@ -3,6 +3,9 @@ import './awards.js';
 import './class-group-picker.js';
 import './student-award-attachments.js';
 import './dashboard.js';
+import { initBEDatepickers } from './be-datepicker.js';
+import { initPersonnelForms } from './personnel-form.js';
+import { initPersonnelIndexes } from './personnel-index.js';
 
 /* ================================================================
    Theme (Dark / Light Mode)
@@ -42,6 +45,15 @@ function applySidebarCollapsed(collapsed) {
    DOMContentLoaded — Wire up all UI interactions
    ================================================================ */
 document.addEventListener('DOMContentLoaded', () => {
+
+    /* ---- BE Datepickers ---- */
+    initBEDatepickers();
+
+    /* ---- Personnel create and edit ---- */
+    initPersonnelForms();
+
+    /* ---- Personnel index search ---- */
+    initPersonnelIndexes();
 
     /* ---- Theme init ---- */
     applyTheme(getTheme());
@@ -122,20 +134,25 @@ document.addEventListener('DOMContentLoaded', () => {
         const confirmReasonWrap = document.getElementById('confirmModalReasonWrap');
         const confirmReason = document.getElementById('confirmModalReason');
 
-        document.querySelectorAll('[data-confirm-modal]').forEach((trigger) => {
-            trigger.addEventListener('click', () => {
-                confirmForm.action      = trigger.getAttribute('data-confirm-action')  || '';
-                confirmTitle.textContent   = trigger.getAttribute('data-confirm-title')   || 'ยืนยันการทำรายการ';
-                confirmMessage.textContent = trigger.getAttribute('data-confirm-message') || 'ต้องการดำเนินการนี้หรือไม่';
-                confirmMethod.value     = trigger.getAttribute('data-confirm-method')  || 'POST';
-                const reasonRequired = trigger.getAttribute('data-confirm-reason-required') === 'true';
-                confirmReasonWrap?.classList.toggle('d-none', !reasonRequired);
-                if (confirmReason) {
-                    confirmReason.required = reasonRequired;
-                    confirmReason.value = '';
-                }
-                confirmModal.show();
-            });
+        document.addEventListener('click', (event) => {
+            const trigger = event.target instanceof Element
+                ? event.target.closest('[data-confirm-modal]')
+                : null;
+
+            if (!trigger) return;
+
+            event.preventDefault();
+            confirmForm.action = trigger.getAttribute('data-confirm-action') || '';
+            confirmTitle.textContent = trigger.getAttribute('data-confirm-title') || 'ยืนยันการทำรายการ';
+            confirmMessage.textContent = trigger.getAttribute('data-confirm-message') || 'ต้องการดำเนินการนี้หรือไม่';
+            confirmMethod.value = trigger.getAttribute('data-confirm-method') || 'POST';
+            const reasonRequired = trigger.getAttribute('data-confirm-reason-required') === 'true';
+            confirmReasonWrap?.classList.toggle('d-none', !reasonRequired);
+            if (confirmReason) {
+                confirmReason.required = reasonRequired;
+                confirmReason.value = '';
+            }
+            confirmModal.show();
         });
     }
 });

@@ -55,10 +55,9 @@ class PersonnelUnitAssignment extends Model
                 $currentPrimaryExists = self::where('personnel_id', $assignment->personnel_id)
                     ->where('is_primary', true)
                     ->where('id', '!=', $assignment->id)
-                    ->where(function ($query) {
-                        $query->whereNull('end_date')
-                            ->orWhere('end_date', '>=', now());
-                    })
+                    ->when($assignment->end_date, fn ($query) => $query->whereDate('start_date', '<=', $assignment->end_date))
+                    ->where(fn ($query) => $query->whereNull('end_date')
+                        ->orWhereDate('end_date', '>=', $assignment->start_date))
                     ->exists();
 
                 if ($currentPrimaryExists) {
@@ -69,23 +68,9 @@ class PersonnelUnitAssignment extends Model
             $overlappingExists = self::where('personnel_id', $assignment->personnel_id)
                 ->where('organizational_unit_id', $assignment->organizational_unit_id)
                 ->where('id', '!=', $assignment->id)
-                ->where(function ($query) use ($assignment) {
-                    $query->where(function ($q) use ($assignment) {
-                        $q->where('start_date', '<=', $assignment->start_date)
-                            ->where(function ($endQ) use ($assignment) {
-                                $endQ->whereNull('end_date')
-                                    ->orWhere('end_date', '>=', $assignment->start_date);
-                            });
-                    })->orWhere(function ($q) use ($assignment) {
-                        if ($assignment->end_date) {
-                            $q->where('start_date', '<=', $assignment->end_date)
-                                ->where(function ($endQ) use ($assignment) {
-                                    $endQ->whereNull('end_date')
-                                        ->orWhere('end_date', '>=', $assignment->start_date);
-                                });
-                        }
-                    });
-                })
+                ->when($assignment->end_date, fn ($query) => $query->whereDate('start_date', '<=', $assignment->end_date))
+                ->where(fn ($query) => $query->whereNull('end_date')
+                    ->orWhereDate('end_date', '>=', $assignment->start_date))
                 ->exists();
 
             if ($overlappingExists) {
