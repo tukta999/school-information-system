@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreStudentAwardAttachmentRequest;
 use App\Http\Requests\StoreStudentAwardRequest;
+use App\Http\Requests\StudentAwardFilterRequest;
 use App\Http\Requests\UpdateStudentAwardRequest;
 use App\Models\AcademicYear;
 use App\Models\Attachment;
 use App\Models\Award;
+use App\Models\ClassGroup;
 use App\Models\OrganizationalUnit;
 use App\Models\StudentEnrollment;
 use App\Services\AcademicCalendarService;
@@ -25,9 +27,9 @@ class StudentAwardController extends Controller
         private FileUploadService $fileUploadService,
     ) {}
 
-    public function index(Request $request)
+    public function index(StudentAwardFilterRequest $request)
     {
-        $this->authorize('awards.students.view');
+        $validatedFilters = $request->validated();
 
         $academicYears = AcademicYear::validYear()->orderByDesc('year_be')->get();
         $currentYear = $this->academicCalendarService->getCurrentYear();
@@ -74,8 +76,8 @@ class StudentAwardController extends Controller
             });
         }
 
-        if ($request->filled('award_level')) {
-            $query->where('award_level', $request->input('award_level'));
+        if (! empty($validatedFilters['award_level'])) {
+            $query->where('award_level', $validatedFilters['award_level']);
         }
 
         if ($request->filled('organizational_unit_id')) {
@@ -222,19 +224,23 @@ class StudentAwardController extends Controller
         $academicYearId = (int) $request->input('academic_year_id');
         abort_unless($academicYearId, 422, 'ต้องเลือกปีการศึกษาก่อนค้นหานักเรียน');
 
-        $search = (string) $request->input('q', '');
+        $search = trim((string) $request->input('q', ''));
 
         $query = StudentEnrollment::query()
             ->with(['student', 'classGroup'])
             ->forYear($academicYearId);
 
-        if ($search !== '') {
-            $query->where(function ($q) use ($search) {
-                $q->whereHas('student', function ($sq) use ($search) {
-                    $sq->where('student_code', 'like', "%{$search}%")
-                        ->orWhere('first_name', 'like', "%{$search}%")
-                        ->orWhere('last_name', 'like', "%{$search}%");
-                });
+        $parsedClassCode = ClassGroup::parseClassCode($search);
+
+        if ($parsedClassCode) {
+            $query->whereHas('classGroup', function ($classQuery) use ($parsedClassCode) {
+                $classQuery->where('class_code', $parsedClassCode['class_code']);
+            });
+        } elseif ($search !== '') {
+            $query->whereHas('student', function ($studentQuery) use ($search) {
+                $studentQuery->where('student_code', 'like', "%{$search}%")
+                    ->orWhere('first_name', 'like', "%{$search}%")
+                    ->orWhere('last_name', 'like', "%{$search}%");
             });
         }
 

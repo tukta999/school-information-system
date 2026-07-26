@@ -11,7 +11,7 @@
                 <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="ปิด"></button>
             </div>
             <div class="modal-body">
-                <input type="text" id="studentPickerSearch" class="form-control mb-3" placeholder="ค้นหาด้วยรหัส ชื่อ หรือนามสกุล">
+                <input type="text" id="studentPickerSearch" class="form-control mb-3" placeholder="ค้นหาด้วยห้อง เช่น 101 เลขประจำตัว ชื่อ หรือนามสกุล">
                 <div id="studentPickerResults" class="list-group" style="max-height: 320px; overflow-y: auto;"></div>
                 <div id="studentPickerPagination" class="d-flex justify-content-center gap-2 mt-3"></div>
             </div>

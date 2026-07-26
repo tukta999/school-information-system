@@ -123,7 +123,7 @@ class SchoolAwardControllerTest extends TestCase
         ]);
     }
 
-    public function test_network_and_other_award_levels_can_be_saved(): void
+    public function test_network_award_level_is_rejected_and_other_can_be_saved(): void
     {
         $admin = $this->userWithRole('admin');
         $networkYear = $this->validYear();
@@ -132,9 +132,9 @@ class SchoolAwardControllerTest extends TestCase
         $this->actingAs($admin)
             ->post(route('awards.school.store'), $this->payload($networkYear, [
                 'title' => 'รางวัลระดับเครือข่าย',
-                'award_level' => Award::LEVEL_NETWORK,
+                'award_level' => 'network',
             ]))
-            ->assertRedirect();
+            ->assertSessionHasErrors('award_level');
 
         $this->actingAs($admin)
             ->post(route('awards.school.store'), $this->payload($otherYear, [
@@ -144,10 +144,9 @@ class SchoolAwardControllerTest extends TestCase
             ]))
             ->assertRedirect();
 
-        $this->assertDatabaseHas('awards', [
+        $this->assertDatabaseMissing('awards', [
             'title' => 'รางวัลระดับเครือข่าย',
-            'award_level' => Award::LEVEL_NETWORK,
-            'award_level_other' => null,
+            'award_level' => 'network',
         ]);
         $this->assertDatabaseHas('awards', [
             'title' => 'รางวัลระดับอื่น',
@@ -351,7 +350,7 @@ class SchoolAwardControllerTest extends TestCase
 
         $this->createSchoolAward($admin, $year)->update([
             'title' => 'รางวัลนวัตกรรมต้นแบบ',
-            'award_level' => Award::LEVEL_NETWORK,
+            'award_level' => Award::LEVEL_NATIONAL,
             'award_date' => '2026-07-10',
         ]);
         $this->createSchoolAward($admin, $year)->update([
@@ -361,19 +360,19 @@ class SchoolAwardControllerTest extends TestCase
         ]);
         $this->createSchoolAward($admin, $year)->update([
             'title' => 'รางวัลสิ่งแวดล้อม',
-            'award_level' => Award::LEVEL_NETWORK,
+            'award_level' => Award::LEVEL_NATIONAL,
             'award_date' => '2026-07-15',
         ]);
         $this->createSchoolAward($admin, $otherYear)->update([
             'title' => 'รางวัลนวัตกรรมคนละปี',
-            'award_level' => Award::LEVEL_NETWORK,
+            'award_level' => Award::LEVEL_NATIONAL,
         ]);
 
         $response = $this->actingAs($admin)
             ->getJson(route('awards.school.index', [
                 'academic_year_id' => $year->id,
                 'q' => 'นวัตกรรม',
-                'award_level' => Award::LEVEL_NETWORK,
+                'award_level' => Award::LEVEL_NATIONAL,
             ]))
             ->assertOk()
             ->assertJsonPath('pagination.total', 1)

@@ -79,8 +79,6 @@ class Award extends Model
 
     public const LEVEL_SCHOOL = 'school';
 
-    public const LEVEL_NETWORK = 'network';
-
     public const LEVEL_DISTRICT = 'district';
 
     public const LEVEL_PROVINCE = 'province';
@@ -95,7 +93,6 @@ class Award extends Model
 
     public const ALLOWED_AWARD_LEVELS = [
         self::LEVEL_SCHOOL,
-        self::LEVEL_NETWORK,
         self::LEVEL_DISTRICT,
         self::LEVEL_PROVINCE,
         self::LEVEL_REGION,
@@ -106,7 +103,6 @@ class Award extends Model
 
     public const LEVEL_LABELS = [
         self::LEVEL_SCHOOL => 'ระดับโรงเรียน',
-        self::LEVEL_NETWORK => 'ระดับเครือข่าย',
         self::LEVEL_DISTRICT => 'ระดับเขตพื้นที่',
         self::LEVEL_PROVINCE => 'ระดับจังหวัด',
         self::LEVEL_REGION => 'ระดับภาค',

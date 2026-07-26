@@ -3,186 +3,277 @@
 @section('title', 'รายละเอียดรางวัลนักเรียน')
 
 @section('content')
-    @php
-        $statusLabels = [
-            \App\Models\Award::STATUS_DRAFT => 'ร่าง',
-            \App\Models\Award::STATUS_PENDING => 'รออนุมัติ',
-            \App\Models\Award::STATUS_APPROVED => 'อนุมัติแล้ว',
-            \App\Models\Award::STATUS_REJECTED => 'ปฏิเสธ',
-            \App\Models\Award::STATUS_PUBLISHED => 'เผยแพร่แล้ว',
-        ];
-        $statusBadgeClass = [
-            \App\Models\Award::STATUS_DRAFT => 'text-bg-light border',
-            \App\Models\Award::STATUS_PENDING => 'text-bg-warning',
-            \App\Models\Award::STATUS_APPROVED => 'text-bg-success',
-            \App\Models\Award::STATUS_REJECTED => 'text-bg-danger',
-            \App\Models\Award::STATUS_PUBLISHED => 'text-bg-primary',
-        ];
-        $thaiMonths = [
-            1 => 'มกราคม', 2 => 'กุมภาพันธ์', 3 => 'มีนาคม', 4 => 'เมษายน',
-            5 => 'พฤษภาคม', 6 => 'มิถุนายน', 7 => 'กรกฎาคม', 8 => 'สิงหาคม',
-            9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม',
-        ];
-        $thaiDate = fn ($date) => $date ? "{$date->day} {$thaiMonths[$date->month]} " . ($date->year + 543) : null;
+@php
+    $statusLabels = [
+        \App\Models\Award::STATUS_DRAFT => 'ร่าง',
+        \App\Models\Award::STATUS_PENDING => 'รออนุมัติ',
+        \App\Models\Award::STATUS_APPROVED => 'อนุมัติแล้ว',
+        \App\Models\Award::STATUS_REJECTED => 'ปฏิเสธ',
+        \App\Models\Award::STATUS_PUBLISHED => 'เผยแพร่แล้ว',
+    ];
+    $statusBadgeClass = [
+        \App\Models\Award::STATUS_DRAFT => 'text-bg-light border',
+        \App\Models\Award::STATUS_PENDING => 'text-bg-warning',
+        \App\Models\Award::STATUS_APPROVED => 'text-bg-success',
+        \App\Models\Award::STATUS_REJECTED => 'text-bg-danger',
+        \App\Models\Award::STATUS_PUBLISHED => 'text-bg-primary',
+    ];
+    $thaiMonths = [
+        1 => 'มกราคม', 2 => 'กุมภาพันธ์', 3 => 'มีนาคม', 4 => 'เมษายน',
+        5 => 'พฤษภาคม', 6 => 'มิถุนายน', 7 => 'กรกฎาคม', 8 => 'สิงหาคม',
+        9 => 'กันยายน', 10 => 'ตุลาคม', 11 => 'พฤศจิกายน', 12 => 'ธันวาคม',
+    ];
+    $thaiDate = fn ($date) => $date
+        ? "{$date->day} {$thaiMonths[$date->month]} ".($date->year + 543)
+        : null;
+    $canManageThisAward = auth()->user()->can('awards.students.manage-all')
+        || ($award->created_by === auth()->id() && auth()->user()->can('awards.students.manage-own'));
+@endphp
 
-        $canManageThisAward = auth()->user()->can('awards.students.manage-all')
-            || ($award->created_by === auth()->id() && auth()->user()->can('awards.students.manage-own'));
-        $awardLevelDisplay = $award->award_level_label;
-    @endphp
-
-    <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
-        <div>
-            <h1 class="h4 fw-semibold mb-2">{{ $award->title }}</h1>
+<div class="student-award-page">
+    <header class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
+        <div class="min-w-0 flex-grow-1">
+            <nav aria-label="breadcrumb" class="mb-1">
+                <ol class="breadcrumb mb-0 small">
+                    <li class="breadcrumb-item">
+                        <a href="{{ route('awards.students.index') }}" class="text-decoration-none">รางวัลนักเรียน</a>
+                    </li>
+                    <li class="breadcrumb-item active" aria-current="page">รายละเอียด</li>
+                </ol>
+            </nav>
+            <h1 class="h4 fw-semibold mb-2 text-break">{{ $award->title }}</h1>
             <div class="d-flex flex-wrap align-items-center gap-2">
-                <span class="badge fs-6 {{ $statusBadgeClass[$award->status] ?? 'text-bg-light border' }}">
+                <span class="badge text-bg-light border">ปีการศึกษา {{ $award->academicYear->year_be }}</span>
+                <span class="badge text-bg-light border">{{ $award->award_level_label }}</span>
+                <span class="badge {{ $statusBadgeClass[$award->status] ?? 'text-bg-light border' }}">
                     {{ $statusLabels[$award->status] ?? $award->status }}
                 </span>
-                <span class="badge fs-6 text-bg-light border">{{ $awardLevelDisplay }}</span>
                 @if ($award->academicYear->isClosed())
-                    <span class="badge fs-6 text-bg-secondary">ปีการศึกษาปิดแล้ว (อ่านอย่างเดียว)</span>
+                    <span class="badge text-bg-secondary">
+                        <i class="bi bi-lock-fill me-1" aria-hidden="true"></i>ปีการศึกษาปิดแล้ว
+                    </span>
                 @endif
             </div>
         </div>
-        <div class="d-flex gap-2 flex-shrink-0">
+
+        <div class="d-flex align-items-center gap-2 flex-shrink-0">
             <a href="{{ route('awards.students.index') }}" class="btn btn-outline-secondary">
-                <i class="bi bi-arrow-left"></i> กลับรายการ
+                <i class="bi bi-arrow-left me-1" aria-hidden="true"></i>กลับรายการ
             </a>
             @if ($canManageThisAward)
                 <a href="{{ route('awards.students.edit', $award) }}" class="btn btn-primary">
-                    <i class="bi bi-pencil"></i> แก้ไข
+                    <i class="bi bi-pencil-square me-1" aria-hidden="true"></i>แก้ไข
                 </a>
-                <button type="button" class="btn btn-outline-danger" data-confirm-modal
-                    data-confirm-title="ยืนยันการลบรางวัล"
-                    data-confirm-message="ต้องการลบรางวัลนักเรียนนี้หรือไม่"
-                    data-confirm-action="{{ route('awards.students.destroy', $award) }}"
-                    data-confirm-method="DELETE">
-                    <i class="bi bi-trash"></i> ลบ
-                </button>
+                <div class="dropdown">
+                    <button type="button"
+                            class="btn btn-outline-secondary student-award-icon-button"
+                            data-bs-toggle="dropdown"
+                            aria-expanded="false"
+                            aria-label="คำสั่งเพิ่มเติม"
+                            title="คำสั่งเพิ่มเติม">
+                        <i class="bi bi-three-dots-vertical" aria-hidden="true"></i>
+                    </button>
+                    <ul class="dropdown-menu dropdown-menu-end">
+                        <li>
+                            <button type="button"
+                                    class="dropdown-item text-danger d-flex align-items-center gap-2"
+                                    data-confirm-modal
+                                    data-confirm-title="ยืนยันการลบรางวัล"
+                                    data-confirm-message="ต้องการลบรางวัลนักเรียนนี้หรือไม่"
+                                    data-confirm-action="{{ route('awards.students.destroy', $award) }}"
+                                    data-confirm-method="DELETE">
+                                <i class="bi bi-trash" aria-hidden="true"></i>
+                                <span>ลบรางวัล</span>
+                            </button>
+                        </li>
+                    </ul>
+                </div>
             @endif
         </div>
-    </div>
+    </header>
 
-    {{-- ======================== ข้อมูลรางวัล ======================== --}}
-    <div class="card mb-4">
-        <div class="card-header bg-white d-flex align-items-center gap-2 py-3">
-            <i class="bi bi-trophy-fill text-primary"></i>
-            <span class="fw-semibold">ข้อมูลรางวัล</span>
+    <section class="student-award-surface mb-4" aria-labelledby="studentAwardDetailsHeading">
+        <div class="student-award-section-header">
+            <span class="student-award-section-icon" aria-hidden="true">
+                <i class="bi bi-trophy-fill"></i>
+            </span>
+            <h2 id="studentAwardDetailsHeading" class="h6 fw-semibold mb-0">ข้อมูลรางวัล</h2>
         </div>
-        <div class="card-body">
-            <div class="row g-4">
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="text-muted small mb-1">ปีการศึกษา</div>
-                    <div class="fw-semibold">พ.ศ. {{ $award->academicYear->year_be }}</div>
+
+        <div class="student-award-section-body">
+            <dl class="row g-0 student-award-detail-grid mb-0">
+                <div class="col-6 col-md-3 col-xl-2 student-award-detail-item">
+                    <dt>ปีการศึกษา</dt>
+                    <dd>{{ $award->academicYear->year_be }}</dd>
                 </div>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="text-muted small mb-1">ระดับรางวัล</div>
-                    <div class="fw-semibold">{{ $awardLevelDisplay }}</div>
+                <div class="col-6 col-md-3 col-xl-2 student-award-detail-item">
+                    <dt>ระดับรางวัล</dt>
+                    <dd>{{ $award->award_level_label }}</dd>
                 </div>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="text-muted small mb-1">วันที่ได้รับรางวัล</div>
-                    <div class="fw-semibold">{{ $thaiDate($award->award_date) ?: '-' }}</div>
+                <div class="col-12 col-md-6 col-xl-4 student-award-detail-item">
+                    <dt>วันที่ได้รับรางวัล</dt>
+                    <dd>{{ $thaiDate($award->award_date) ?: '-' }}</dd>
                 </div>
-                <div class="col-12 col-sm-6 col-lg-3">
-                    <div class="text-muted small mb-1">สถานที่</div>
-                    <div class="fw-semibold">{{ $award->venue ?: '-' }}</div>
+                <div class="col-12 col-md-6 col-xl-4 student-award-detail-item">
+                    <dt>ผลรางวัล / อันดับ</dt>
+                    <dd class="{{ $award->result ? 'text-primary' : '' }}">{{ $award->result ?: '-' }}</dd>
                 </div>
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="text-muted small mb-1">ชื่อการแข่งขัน/เวที</div>
-                    <div class="fw-semibold">{{ $award->competition_name ?: '-' }}</div>
-                </div>
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="text-muted small mb-1">ผลรางวัล/อันดับ</div>
-                    <div class="fw-semibold">{{ $award->result ?: '-' }}</div>
-                </div>
-                <div class="col-12 col-sm-6 col-lg-4">
-                    <div class="text-muted small mb-1">หน่วยงานผู้จัด/ผู้มอบ</div>
-                    <div class="fw-semibold">{{ $award->organizer ?: '-' }}</div>
-                </div>
-                @if ($award->description)
-                    <div class="col-12">
-                        <div class="text-muted small mb-1">คำอธิบาย</div>
-                        <div>{{ $award->description }}</div>
+                @if ($award->competition_name)
+                    <div class="col-12 col-md-6 col-xl-4 student-award-detail-item">
+                        <dt>ชื่อการแข่งขัน / เวที</dt>
+                        <dd>{{ $award->competition_name }}</dd>
                     </div>
                 @endif
-                @if ($award->notes)
-                    <div class="col-12">
-                        <div class="text-muted small mb-1">หมายเหตุ</div>
-                        <div>{{ $award->notes }}</div>
+                @if ($award->organizer)
+                    <div class="col-12 col-md-6 col-xl-4 student-award-detail-item">
+                        <dt>หน่วยงานผู้จัด / ผู้มอบ</dt>
+                        <dd>{{ $award->organizer }}</dd>
                     </div>
                 @endif
-            </div>
-        </div>
-    </div>
+                @if ($award->venue)
+                    <div class="col-12 col-md-6 col-xl-4 student-award-detail-item">
+                        <dt>สถานที่</dt>
+                        <dd>{{ $award->venue }}</dd>
+                    </div>
+                @endif
+                @if ($award->organizationalUnit)
+                    <div class="col-12 col-md-6 col-xl-4 student-award-detail-item">
+                        <dt>กลุ่มสาระ / งาน / ฝ่าย</dt>
+                        <dd>{{ $award->organizationalUnit->name_th }}</dd>
+                    </div>
+                @endif
+            </dl>
 
-    {{-- ======================== นักเรียนผู้ได้รับรางวัล ======================== --}}
-    <div class="card mb-4">
-        <div class="card-header bg-white d-flex align-items-center gap-2 py-3">
-            <i class="bi bi-people-fill text-primary"></i>
-            <span class="fw-semibold">นักเรียนผู้ได้รับรางวัล</span>
+            @if ($award->description || $award->notes)
+                <div class="student-award-long-text-grid">
+                    @if ($award->description)
+                        <div>
+                            <h3 class="student-award-field-label">คำอธิบาย</h3>
+                            <p class="mb-0 text-break">{{ $award->description }}</p>
+                        </div>
+                    @endif
+                    @if ($award->notes)
+                        <div>
+                            <h3 class="student-award-field-label">หมายเหตุ</h3>
+                            <p class="mb-0 text-break">{{ $award->notes }}</p>
+                        </div>
+                    @endif
+                </div>
+            @endif
         </div>
-        <div class="card-body">
+
+        <footer class="student-award-record-meta">
+            <i class="bi bi-clock-history" aria-hidden="true"></i>
+            <span>
+                บันทึกโดย {{ $award->createdByUser?->name ?: '-' }}
+                @if ($award->created_at)
+                    เมื่อ {{ $thaiDate($award->created_at) }}
+                @endif
+                @if ($award->updatedByUser && $award->updated_at && ! $award->updated_at->equalTo($award->created_at))
+                    · แก้ไขล่าสุดโดย {{ $award->updatedByUser->name }} เมื่อ {{ $thaiDate($award->updated_at) }}
+                @endif
+            </span>
+        </footer>
+    </section>
+
+    <section class="student-award-surface mb-4" aria-labelledby="studentAwardStudentsHeading">
+        <div class="student-award-section-header student-award-section-header-with-count">
+            <span class="student-award-section-icon is-recipient" aria-hidden="true">
+                <i class="bi bi-people-fill"></i>
+            </span>
+            <h2 id="studentAwardStudentsHeading" class="h6 fw-semibold mb-0">นักเรียนผู้ได้รับรางวัล</h2>
+            <span class="badge text-bg-light border">{{ $award->studentRecipients->count() }}</span>
+        </div>
+        <div class="student-award-section-body">
             @if ($award->studentRecipients->isEmpty())
-                <p class="text-muted mb-0">ไม่มีข้อมูลนักเรียนผู้ได้รับรางวัล</p>
+                <div class="student-award-empty-state">
+                    <i class="bi bi-people student-award-empty-icon" aria-hidden="true"></i>
+                    <span>ไม่มีข้อมูลนักเรียนผู้ได้รับรางวัล</span>
+                </div>
             @else
-                {{-- Desktop/tablet: table --}}
                 <div class="table-responsive d-none d-md-block">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead class="table-light">
+                    <table class="table align-middle mb-0 student-award-recipient-table">
+                        <thead>
                             <tr>
-                                <th>รหัสนักเรียน</th>
-                                <th>ชื่อ-นามสกุล</th>
-                                <th>ชั้น/ห้อง</th>
-                                <th>เลขที่</th>
+                                <th scope="col">รหัสนักเรียน</th>
+                                <th scope="col">ชื่อ-นามสกุล</th>
+                                <th scope="col" class="text-center">ชั้น/ห้อง</th>
+                                <th scope="col" class="text-center">เลขที่</th>
                             </tr>
                         </thead>
                         <tbody>
                             @foreach ($award->studentRecipients as $recipient)
                                 <tr>
-                                    <td>{{ $recipient->student_code }}</td>
-                                    <td>{{ $recipient->prefix }}{{ $recipient->first_name }} {{ $recipient->last_name }}</td>
-                                    <td>{{ $recipient->class_code }}</td>
-                                    <td>{{ $recipient->student_number ?? '-' }}</td>
+                                    <td class="student-award-student-code">{{ $recipient->student_code }}</td>
+                                    <td class="fw-medium">
+                                        {{ $recipient->prefix }}{{ $recipient->first_name }} {{ $recipient->last_name }}
+                                    </td>
+                                    <td class="text-center">{{ $recipient->class_code }}</td>
+                                    <td class="text-center">{{ $recipient->student_number ?? '-' }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
                     </table>
                 </div>
 
-                {{-- Mobile: stacked cards --}}
-                <div class="d-md-none d-flex flex-column gap-2">
+                <div class="d-md-none student-award-recipient-mobile-list">
                     @foreach ($award->studentRecipients as $recipient)
-                        <div class="border rounded p-3">
-                            <div class="fw-semibold">{{ $recipient->prefix }}{{ $recipient->first_name }} {{ $recipient->last_name }}</div>
-                            <div class="text-muted small mt-1">รหัสนักเรียน: {{ $recipient->student_code }}</div>
-                            <div class="text-muted small">ชั้น/ห้อง: {{ $recipient->class_code }} · เลขที่: {{ $recipient->student_number ?? '-' }}</div>
+                        <article class="student-award-recipient-mobile-row">
+                            <span class="student-award-person-avatar" aria-hidden="true">
+                                <i class="bi bi-person-fill"></i>
+                            </span>
+                            <span class="min-w-0">
+                                <span class="d-block fw-semibold text-break">
+                                    {{ $recipient->prefix }}{{ $recipient->first_name }} {{ $recipient->last_name }}
+                                </span>
+                                <span class="d-block text-muted small">
+                                    {{ $recipient->student_code }} · {{ $recipient->class_code }}
+                                    · เลขที่ {{ $recipient->student_number ?? '-' }}
+                                </span>
+                            </span>
+                        </article>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    </section>
+
+    <section class="student-award-surface mb-4" aria-labelledby="studentAwardPersonnelHeading">
+        <div class="student-award-section-header student-award-section-header-with-count">
+            <span class="student-award-section-icon is-personnel" aria-hidden="true">
+                <i class="bi bi-person-badge-fill"></i>
+            </span>
+            <h2 id="studentAwardPersonnelHeading" class="h6 fw-semibold mb-0">ครูผู้ฝึกสอน / ผู้รับผิดชอบ</h2>
+            <span class="badge text-bg-light border">{{ $award->personnel->count() }}</span>
+        </div>
+        <div class="student-award-section-body">
+            @if ($award->personnel->isEmpty())
+                <div class="student-award-empty-state">
+                    <i class="bi bi-person-badge student-award-empty-icon" aria-hidden="true"></i>
+                    <span>ไม่มีข้อมูลครูหรือบุคลากรผู้รับผิดชอบ</span>
+                </div>
+            @else
+                <div class="student-award-personnel-list">
+                    @foreach ($award->personnel as $person)
+                        <div class="student-award-personnel-item">
+                            <span class="student-award-person-avatar" aria-hidden="true">
+                                <i class="bi bi-person-fill"></i>
+                            </span>
+                            <span class="min-w-0">
+                                <span class="d-block fw-medium text-break">
+                                    {{ $person->pivot->prefix }}{{ $person->pivot->first_name }}
+                                    {{ $person->pivot->last_name }}
+                                </span>
+                                @if ($person->pivot->duty_role)
+                                    <span class="d-block text-muted small text-break">{{ $person->pivot->duty_role }}</span>
+                                @endif
+                            </span>
                         </div>
                     @endforeach
                 </div>
             @endif
         </div>
-    </div>
-
-    {{-- ======================== ครูผู้ฝึกสอน/ผู้รับผิดชอบ ======================== --}}
-    <div class="card mb-4">
-        <div class="card-header bg-white d-flex align-items-center gap-2 py-3">
-            <i class="bi bi-person-badge-fill text-primary"></i>
-            <span class="fw-semibold">ครูผู้ฝึกสอน/ผู้รับผิดชอบ</span>
-        </div>
-        <div class="card-body">
-            @if ($award->personnel->isEmpty())
-                <p class="text-muted mb-0">ไม่มีข้อมูล</p>
-            @else
-                <ul class="list-group list-group-flush">
-                    @foreach ($award->personnel as $person)
-                        <li class="list-group-item d-flex flex-wrap justify-content-between gap-2 px-0">
-                            <span>{{ $person->pivot->prefix }}{{ $person->pivot->first_name }} {{ $person->pivot->last_name }}</span>
-                            <span class="text-muted">{{ $person->pivot->duty_role ?: '-' }}</span>
-                        </li>
-                    @endforeach
-                </ul>
-            @endif
-        </div>
-    </div>
+    </section>
 
     @include('awards.partials._student_award_attachments', [
         'award' => $award,
@@ -191,21 +282,5 @@
         'destroyRouteName' => 'awards.students.attachments.destroy',
         'canManage' => $canManageThisAward,
     ])
-
-    <div class="card">
-        <div class="card-body">
-            <div class="row g-3">
-                <div class="col-12 col-md-6">
-                    <div class="text-muted small mb-1">ผู้บันทึก</div>
-                    <div>{{ $award->createdByUser?->name }} ({{ $thaiDate($award->created_at) }})</div>
-                </div>
-                @if ($award->updatedByUser && $award->updated_at && ! $award->updated_at->equalTo($award->created_at))
-                    <div class="col-12 col-md-6">
-                        <div class="text-muted small mb-1">แก้ไขล่าสุดโดย</div>
-                        <div>{{ $award->updatedByUser->name }} ({{ $thaiDate($award->updated_at) }})</div>
-                    </div>
-                @endif
-            </div>
-        </div>
-    </div>
+</div>
 @endsection

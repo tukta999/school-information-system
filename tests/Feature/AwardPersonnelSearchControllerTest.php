@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\OrganizationalUnit;
 use App\Models\Personnel;
 use App\Models\School;
 use App\Models\User;
@@ -56,6 +57,79 @@ class AwardPersonnelSearchControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertJsonFragment(['staff_code' => $personnel->staff_code]);
+    }
+
+    public function test_staff_can_search_personnel_by_current_primary_organizational_unit(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('staff');
+        $personnel = Personnel::factory()->create([
+            'school_id' => $this->school->id,
+            'first_name_th' => 'ครูคณิต',
+            'status' => 'active',
+        ]);
+        $unit = OrganizationalUnit::factory()->create([
+            'school_id' => $this->school->id,
+            'unit_type' => OrganizationalUnit::TYPE_SUBJECT_GROUP,
+            'name_th' => 'กลุ่มสาระการเรียนรู้คณิตศาสตร์',
+        ]);
+        $personnel->unitAssignments()->create([
+            'organizational_unit_id' => $unit->id,
+            'is_primary' => true,
+            'start_date' => today()->subMonth(),
+            'end_date' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->getJson(route('awards.personnel.search', ['q' => 'คณิตศาสตร์']))
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $personnel->id)
+            ->assertJsonPath('data.0.organizational_unit_name', $unit->name_th);
+    }
+
+    public function test_unit_search_excludes_historical_non_primary_and_other_school_assignments(): void
+    {
+        $user = User::factory()->create();
+        $user->assignRole('staff');
+        $otherSchool = School::factory()->create();
+        $unit = OrganizationalUnit::factory()->create([
+            'school_id' => $this->school->id,
+            'unit_type' => OrganizationalUnit::TYPE_WORK,
+            'name_th' => 'งานค้นหาเฉพาะปัจจุบัน',
+        ]);
+        $otherSchoolUnit = OrganizationalUnit::factory()->create([
+            'school_id' => $otherSchool->id,
+            'unit_type' => OrganizationalUnit::TYPE_WORK,
+            'name_th' => 'งานค้นหาเฉพาะปัจจุบัน',
+        ]);
+
+        $historical = Personnel::factory()->create(['school_id' => $this->school->id]);
+        $historical->unitAssignments()->create([
+            'organizational_unit_id' => $unit->id,
+            'is_primary' => true,
+            'start_date' => today()->subYear(),
+            'end_date' => today()->subDay(),
+        ]);
+        $nonPrimary = Personnel::factory()->create(['school_id' => $this->school->id]);
+        $nonPrimary->unitAssignments()->create([
+            'organizational_unit_id' => $unit->id,
+            'is_primary' => false,
+            'start_date' => today()->subMonth(),
+            'end_date' => null,
+        ]);
+        $otherSchoolPersonnel = Personnel::factory()->create(['school_id' => $otherSchool->id]);
+        $otherSchoolPersonnel->unitAssignments()->create([
+            'organizational_unit_id' => $otherSchoolUnit->id,
+            'is_primary' => true,
+            'start_date' => today()->subMonth(),
+            'end_date' => null,
+        ]);
+
+        $this->actingAs($user)
+            ->getJson(route('awards.personnel.search', ['q' => 'ค้นหาเฉพาะปัจจุบัน']))
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
     }
 
     public function test_search_excludes_inactive_and_other_school_personnel(): void

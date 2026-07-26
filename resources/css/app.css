@@ -1135,6 +1135,577 @@ a:hover { color: var(--clr-primary-hover); }
     .school-award-surface { box-shadow: none; }
 }
 
+/* Student award index */
+.student-award-index-page {
+    width: min(100%, 1280px);
+    margin-inline: auto;
+}
+.student-award-filter {
+    border-color: var(--clr-border);
+    border-radius: 8px;
+}
+.student-award-filter .form-control,
+.student-award-filter .form-select,
+.student-award-filter .input-group-text,
+.student-award-filter-reset {
+    min-height: 42px;
+}
+.student-award-filter-reset {
+    width: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.student-award-search-status { margin-top: .65rem; }
+#awardsTableContainer {
+    border-color: var(--clr-border);
+    border-radius: 8px;
+    transition: opacity var(--transition);
+}
+#awardsTableContainer[aria-busy="true"] {
+    opacity: .58;
+    pointer-events: none;
+}
+.student-award-index-summary {
+    display: flex;
+    align-items: center;
+    min-height: 48px;
+    padding: .75rem 1.25rem;
+    border-bottom: 1px solid var(--clr-border);
+    background: color-mix(in srgb, var(--clr-bg) 50%, var(--clr-card));
+}
+.student-award-index-empty {
+    min-height: 240px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+}
+.student-award-index-table {
+    min-width: 1040px;
+    table-layout: fixed;
+}
+.student-award-index-table .student-award-index-col-number { width: 4.75rem; }
+.student-award-index-table .student-award-index-col-recipient { width: 21%; }
+.student-award-index-table .student-award-index-col-level { width: 10.5rem; }
+.student-award-index-table .student-award-index-col-date { width: 10.5rem; }
+.student-award-index-table .student-award-index-col-action { width: 6.5rem; }
+.student-award-index-table thead th {
+    padding: .85rem 1rem;
+    color: var(--clr-muted);
+    background: color-mix(in srgb, var(--clr-bg) 68%, var(--clr-card));
+    font-size: .8125rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    text-transform: none;
+    white-space: nowrap;
+}
+.student-award-index-table tbody td {
+    padding: 1rem;
+    vertical-align: middle;
+}
+.student-award-index-number {
+    color: var(--clr-muted);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+}
+.student-award-index-title-cell { min-width: 0; }
+.student-award-index-title {
+    display: block;
+    color: var(--clr-text);
+    font-weight: 600;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.student-award-index-title:hover { color: var(--clr-primary-hover); }
+.student-award-index-subtitle {
+    margin-top: .25rem;
+    color: var(--clr-muted);
+    font-size: .8125rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.student-award-recipient-names {
+    display: block;
+    color: var(--clr-text);
+    font-size: .8125rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.student-award-recipient-more {
+    display: block;
+    margin-top: .2rem;
+    color: var(--clr-muted);
+    font-size: .75rem;
+}
+.student-award-level-badge {
+    max-width: 100%;
+    padding: .42rem .65rem;
+    color: var(--clr-text);
+    background: color-mix(in srgb, var(--clr-primary-light) 62%, var(--clr-card));
+    border: 1px solid color-mix(in srgb, var(--clr-primary) 26%, var(--clr-border));
+    font-weight: 500;
+    white-space: normal;
+}
+.student-award-index-date {
+    color: var(--clr-muted);
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+.student-award-index-actions,
+.student-award-mobile-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4rem;
+}
+.student-award-index-action {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.student-award-mobile-row {
+    min-width: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: .75rem;
+    padding: 1rem;
+}
+.student-award-mobile-row + .student-award-mobile-row {
+    border-top: 1px solid var(--clr-border);
+}
+.student-award-mobile-number {
+    width: 30px;
+    height: 30px;
+    flex: 0 0 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    color: var(--clr-muted);
+    background: color-mix(in srgb, var(--clr-bg) 70%, var(--clr-card));
+    font-size: .8125rem;
+    font-variant-numeric: tabular-nums;
+}
+.student-award-mobile-recipients {
+    margin-top: .5rem;
+    color: var(--clr-muted);
+    font-size: .8125rem;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+.student-award-mobile-actions {
+    flex: 0 0 38px;
+    flex-direction: column;
+}
+.student-award-index-pagination {
+    padding: .75rem 1.25rem;
+    border-top: 1px solid var(--clr-border);
+}
+.student-award-index-pagination .pagination { margin-bottom: 0; }
+
+/* Student award form and detail */
+.student-award-page {
+    width: min(100%, 1180px);
+    margin-inline: auto;
+}
+.student-award-form-page {
+    width: min(100%, 1080px);
+    margin-inline: auto;
+}
+.student-award-icon-button {
+    width: 42px;
+    height: 42px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.student-award-surface,
+.student-award-form-surface {
+    overflow: hidden;
+    background: var(--clr-card);
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    box-shadow: var(--shadow-card);
+}
+.student-award-section-header {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid var(--clr-border);
+}
+.student-award-section-header-with-count { align-items: center; }
+.student-award-section-icon,
+.student-award-file-icon,
+.student-award-person-avatar {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+.student-award-section-icon {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 8px;
+    color: #9a6500;
+    background: color-mix(in srgb, var(--clr-accent) 22%, var(--clr-card));
+}
+.student-award-section-icon.is-recipient {
+    color: #28759a;
+    background: color-mix(in srgb, #28759a 14%, var(--clr-card));
+}
+.student-award-section-icon.is-personnel {
+    color: #27866f;
+    background: color-mix(in srgb, #27866f 14%, var(--clr-card));
+}
+.student-award-section-icon.is-evidence {
+    color: var(--clr-info);
+    background: color-mix(in srgb, var(--clr-info) 14%, var(--clr-card));
+}
+.student-award-section-body { padding: 1.25rem; }
+.student-award-detail-grid {
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.student-award-detail-item {
+    min-width: 0;
+    padding: .9rem 1rem;
+    border-right: 1px solid var(--clr-border);
+    border-bottom: 1px solid var(--clr-border);
+}
+.student-award-detail-item dt,
+.student-award-field-label {
+    margin-bottom: .2rem;
+    color: var(--clr-muted);
+    font-size: .8125rem;
+    font-weight: 500;
+}
+.student-award-detail-item dd {
+    margin: 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+.student-award-long-text-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+    margin-top: 1rem;
+    padding: 1rem;
+    border-left: 3px solid color-mix(in srgb, var(--clr-primary) 65%, var(--clr-border));
+    background: color-mix(in srgb, var(--clr-primary-light) 42%, var(--clr-card));
+}
+.student-award-record-meta {
+    display: flex;
+    align-items: flex-start;
+    gap: .5rem;
+    padding: .75rem 1.25rem;
+    color: var(--clr-muted);
+    background: color-mix(in srgb, var(--clr-bg) 62%, var(--clr-card));
+    border-top: 1px solid var(--clr-border);
+    font-size: .875rem;
+}
+.student-award-recipient-table {
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.student-award-recipient-table thead th {
+    padding: .75rem 1rem;
+    color: var(--clr-muted);
+    background: color-mix(in srgb, var(--clr-bg) 68%, var(--clr-card));
+    font-size: .8125rem;
+    font-weight: 600;
+    letter-spacing: 0;
+    white-space: nowrap;
+}
+.student-award-recipient-table tbody td { padding: .8rem 1rem; }
+.student-award-student-code {
+    color: var(--clr-primary-hover);
+    font-family: var(--bs-font-monospace);
+    font-size: .8125rem;
+    font-weight: 600;
+}
+.student-award-recipient-mobile-list,
+.student-award-personnel-list {
+    display: grid;
+    gap: .75rem;
+}
+.student-award-personnel-list {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+}
+.student-award-recipient-mobile-row,
+.student-award-personnel-item {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.student-award-person-avatar {
+    width: 36px;
+    height: 36px;
+    flex: 0 0 36px;
+    border-radius: 50%;
+    color: var(--clr-primary-hover);
+    background: var(--clr-primary-light);
+}
+.student-award-empty-state {
+    min-height: 140px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .5rem;
+    color: var(--clr-muted);
+    text-align: center;
+}
+.student-award-empty-icon { font-size: 2rem; opacity: .65; }
+
+/* Student award pickers and form attachments */
+.student-award-picker-group,
+.student-award-form-attachment-group,
+.student-award-evidence-group {
+    padding: 1.25rem;
+}
+.student-award-picker-group + .student-award-picker-group,
+.student-award-form-attachment-group + .student-award-form-attachment-group,
+.student-award-evidence-group + .student-award-evidence-group {
+    border-top: 1px solid var(--clr-border);
+}
+.student-award-picker-heading,
+.student-award-form-attachment-heading,
+.student-award-evidence-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+.student-award-picker-empty {
+    padding: .6rem 0;
+    color: var(--clr-muted);
+    font-size: .875rem;
+}
+.student-award-selected-list > .d-flex {
+    min-width: 0;
+    gap: .75rem;
+    border-color: var(--clr-border) !important;
+    border-radius: 8px !important;
+    background: color-mix(in srgb, var(--clr-bg) 42%, var(--clr-card));
+}
+.student-award-selected-list > .d-flex > span:first-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.student-award-closed-year-reason {
+    padding: 1rem 1.25rem;
+    border-bottom: 1px solid color-mix(in srgb, #c68b18 45%, var(--clr-border));
+    border-left: 4px solid #c68b18;
+    background: color-mix(in srgb, #c68b18 8%, var(--clr-card));
+}
+.student-award-file-icon {
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    border-radius: 8px;
+    color: #28759a;
+    background: color-mix(in srgb, #28759a 13%, var(--clr-card));
+}
+.student-award-file-icon.is-document {
+    color: #5e5c8b;
+    background: color-mix(in srgb, #5e5c8b 13%, var(--clr-card));
+}
+.student-award-file-icon.is-video {
+    color: #9a6500;
+    background: color-mix(in srgb, #c68b18 17%, var(--clr-card));
+}
+.student-award-edit-image-grid,
+.student-award-photo-gallery {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .75rem;
+}
+.student-award-edit-image,
+.student-award-photo-item {
+    position: relative;
+    min-width: 0;
+    overflow: hidden;
+    aspect-ratio: 4 / 3;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--clr-bg) 72%, var(--clr-card));
+}
+.student-award-edit-image-link,
+.student-award-photo-link {
+    width: 100%;
+    height: 100%;
+    display: block;
+}
+.student-award-edit-image-link img,
+.student-award-photo-link img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+}
+.student-award-remove-image {
+    position: absolute;
+    top: .4rem;
+    right: .4rem;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.student-award-edit-file-list,
+.student-award-file-list {
+    overflow: hidden;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.student-award-edit-file,
+.student-award-file-row {
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    padding: .75rem 1rem;
+}
+.student-award-edit-file + .student-award-edit-file,
+.student-award-file-row + .student-award-file-row {
+    border-top: 1px solid var(--clr-border);
+}
+.student-award-video-row {
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+}
+.student-award-file-action {
+    width: 36px;
+    height: 36px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+}
+.student-award-inline-upload {
+    padding: 1rem;
+    border: 1px dashed color-mix(in srgb, var(--clr-primary) 40%, var(--clr-border));
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--clr-primary-light) 25%, var(--clr-card));
+}
+.student-award-upload-queue .list-group-item {
+    border-color: var(--clr-border);
+}
+.student-award-photo-queue { min-width: 0; }
+.student-award-form-actions {
+    position: sticky;
+    z-index: 20;
+    bottom: .75rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: .8rem 1rem;
+    border: 1px solid var(--clr-border);
+    border-radius: 8px;
+    background: var(--clr-card);
+    box-shadow: 0 8px 24px rgba(40,50,61,.14);
+}
+
+@media (max-width: 991.98px) {
+    .student-award-edit-image-grid,
+    .student-award-photo-gallery {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767.98px) {
+    .student-award-filter { padding: 1rem !important; }
+    .student-award-index-summary,
+    .student-award-index-pagination { padding-inline: 1rem; }
+    .student-award-page > header > .d-flex { width: 100%; }
+    .student-award-page > header > .d-flex > .btn { flex: 1 1 auto; }
+    .student-award-section-header,
+    .student-award-section-body { padding-inline: 1rem; }
+    .student-award-detail-item { border-right: 0; }
+    .student-award-long-text-grid { grid-template-columns: 1fr; }
+    .student-award-picker-heading,
+    .student-award-form-attachment-heading,
+    .student-award-evidence-heading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+    .student-award-picker-group,
+    .student-award-form-attachment-group,
+    .student-award-evidence-group {
+        padding-inline: 1rem;
+    }
+    .student-award-edit-image-grid,
+    .student-award-photo-gallery {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .student-award-edit-file,
+    .student-award-file-row {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+    .student-award-edit-file > .d-flex,
+    .student-award-file-row > .d-flex {
+        margin-left: 50px;
+    }
+    .student-award-form-actions {
+        position: static;
+        bottom: auto;
+    }
+    .student-award-form-actions > .d-flex { width: 100%; }
+    .student-award-form-actions .btn { flex: 1 1 auto; }
+}
+
+@media (max-width: 575.98px) {
+    .student-award-index-page > header > .btn,
+    .student-award-form-page > header > .btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .student-award-picker-heading > .btn {
+        width: 100%;
+        justify-content: center;
+    }
+    .student-award-selected-list > .d-flex {
+        align-items: flex-start !important;
+        flex-wrap: wrap;
+    }
+    #selectedPersonnelList > .d-flex > .form-control {
+        order: 3;
+        flex: 1 0 100%;
+    }
+    .student-award-edit-image-grid,
+    .student-award-photo-gallery {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .student-award-inline-upload { padding: .85rem; }
+}
+
+@media print {
+    .student-award-page > header .btn,
+    .student-award-page > header .dropdown { display: none !important; }
+    .student-award-surface { box-shadow: none; }
+}
+
 /* Dashboard student summary */
 .dashboard-year-filter { width: min(100%, 220px); }
 .dashboard-metric { border-left: 4px solid var(--metric-color); }

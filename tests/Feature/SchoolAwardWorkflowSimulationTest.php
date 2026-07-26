@@ -50,7 +50,7 @@ class SchoolAwardWorkflowSimulationTest extends TestCase
 
         $levels = [
             Award::LEVEL_SCHOOL,
-            Award::LEVEL_NETWORK,
+            Award::LEVEL_PROVINCE,
             Award::LEVEL_DISTRICT,
             Award::LEVEL_NATIONAL,
             Award::LEVEL_OTHER,

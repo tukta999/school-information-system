@@ -124,8 +124,9 @@ class StudentPicker {
             row.className = 'd-flex align-items-center justify-content-between border rounded px-3 py-2 mb-1';
             row.innerHTML = `
                 <span>${studentLabel(item)}</span>
-                <button type="button" class="btn btn-sm btn-outline-danger">
-                    <i class="bi bi-x"></i>
+                <button type="button" class="btn btn-sm btn-outline-danger flex-shrink-0"
+                    aria-label="นำนักเรียนออก">
+                    <i class="bi bi-x" aria-hidden="true"></i>
                 </button>
                 <input type="hidden" name="student_enrollment_ids[]" value="${id}">
             `;
@@ -189,15 +190,28 @@ class PersonnelPicker {
         (data.data || []).forEach((item) => {
             const row = document.createElement('button');
             row.type = 'button';
-            row.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
+            row.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center gap-3';
+
+            const identity = document.createElement('span');
+            identity.className = 'd-flex flex-column align-items-start text-start flex-grow-1 overflow-hidden';
 
             const label = document.createElement('span');
+            label.className = 'text-truncate w-100';
             label.textContent = personnelLabel(item);
-            row.appendChild(label);
+            identity.appendChild(label);
+
+            if (item.organizational_unit_name) {
+                const unit = document.createElement('small');
+                unit.className = 'text-muted text-truncate w-100';
+                unit.textContent = item.organizational_unit_name;
+                identity.appendChild(unit);
+            }
+
+            row.appendChild(identity);
 
             const isSelected = this.selected.has(item.id);
             const badge = document.createElement('span');
-            badge.className = `badge ${isSelected ? 'text-bg-success' : 'text-bg-light border'}`;
+            badge.className = `badge flex-shrink-0 ${isSelected ? 'text-bg-success' : 'text-bg-light border'}`;
             badge.textContent = isSelected ? 'เลือกแล้ว' : 'เลือก';
             row.appendChild(badge);
 
@@ -282,7 +296,24 @@ function initAwardsPickers() {
     }
 }
 
+export function initAwardLevelOtherToggle() {
+    if (!document.getElementById('studentAwardForm')) return;
+
+    const select = document.getElementById('awardLevelSelect');
+    const wrap = document.getElementById('awardLevelOtherWrap');
+
+    if (!select || !wrap) return;
+
+    const sync = () => {
+        wrap.style.display = select.value === 'other' ? '' : 'none';
+    };
+
+    select.addEventListener('change', sync);
+    sync();
+}
+
 document.addEventListener('DOMContentLoaded', initAwardsPickers);
+document.addEventListener('DOMContentLoaded', initAwardLevelOtherToggle);
 
 /**
  * FormFileQueue — จัดการคิวไฟล์ฝั่ง client สำหรับฟอร์มบันทึกรางวัล

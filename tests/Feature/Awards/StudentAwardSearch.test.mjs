@@ -25,7 +25,10 @@ globalThis.window = {
     },
 };
 
-const { StudentAwardSearch } = await import('../../../resources/js/awards.js');
+const {
+    StudentAwardSearch,
+    initAwardLevelOtherToggle,
+} = await import('../../../resources/js/awards.js');
 
 function fakeClassList(initial = []) {
     const classes = new Set(initial);
@@ -53,6 +56,7 @@ function fakeElement(value = '', options = null) {
         value,
         ...(options ? { options: options.map(option => ({ value: option })) } : {}),
         classList: fakeClassList(),
+        style: {},
         handlers,
         addEventListener(type, handler) {
             handlers[type] = handler;
@@ -209,4 +213,38 @@ test('custom school award fields trigger automatic searches', () => {
         award_level: 'schoolLevel',
     });
     assert.deepEqual(calls, [1, 1]);
+});
+
+test('student award other-level field follows the selected level', () => {
+    elements.clear();
+
+    const form = fakeElement();
+    const select = fakeElement('other');
+    const wrap = fakeElement();
+
+    elements.set('studentAwardForm', form);
+    elements.set('awardLevelSelect', select);
+    elements.set('awardLevelOtherWrap', wrap);
+
+    initAwardLevelOtherToggle();
+    assert.equal(wrap.style.display, '');
+
+    select.value = 'school';
+    select.handlers.change();
+    assert.equal(wrap.style.display, 'none');
+});
+
+test('other-level toggle ignores non-student award forms', () => {
+    elements.clear();
+
+    const select = fakeElement('other');
+    const wrap = fakeElement();
+
+    elements.set('awardLevelSelect', select);
+    elements.set('awardLevelOtherWrap', wrap);
+
+    initAwardLevelOtherToggle();
+
+    assert.equal(select.handlers.change, undefined);
+    assert.equal(wrap.style.display, undefined);
 });

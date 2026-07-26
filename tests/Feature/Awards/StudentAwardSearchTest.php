@@ -259,6 +259,14 @@ class StudentAwardSearchTest extends TestCase
             ->assertJsonPath('pagination.total', 1);
     }
 
+    public function test_network_award_level_filter_is_rejected(): void
+    {
+        $this->actingAs($this->staff)
+            ->getJson($this->indexRoute(['award_level' => 'network']))
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('award_level');
+    }
+
     public function test_date_query_parameters_do_not_filter_results(): void
     {
         $this->createAward(['title' => 'รางวัลเก่า', 'award_date' => '2024-01-15']);

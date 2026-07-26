@@ -3,13 +3,19 @@
 namespace Tests\Feature;
 
 use App\Models\AcademicYear;
+use App\Models\Award;
 use App\Models\ClassGroup;
+use App\Models\Student;
 use App\Models\StudentEnrollment;
 use App\Models\User;
 use App\Services\AwardService;
+use App\Services\FileUploadService;
+use Database\Seeders\RolePermissionSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Tests\TestCase;
 
 class StudentAwardControllerTest extends TestCase
@@ -19,7 +25,7 @@ class StudentAwardControllerTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(\Database\Seeders\RolePermissionSeeder::class);
+        $this->seed(RolePermissionSeeder::class);
         Storage::fake('local');
     }
 
@@ -155,6 +161,56 @@ class StudentAwardControllerTest extends TestCase
         $response->assertJsonFragment(['student_code' => $enrollment->student->student_code]);
     }
 
+    public function test_search_students_by_class_code_returns_only_that_room_in_selected_year(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $otherYear = AcademicYear::factory()->create();
+        $room101 = ClassGroup::factory()->create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 1,
+            'room_number' => 1,
+        ]);
+        $room102 = ClassGroup::factory()->create([
+            'academic_year_id' => $year->id,
+            'grade_level' => 1,
+            'room_number' => 2,
+        ]);
+        $otherYearRoom101 = ClassGroup::factory()->create([
+            'academic_year_id' => $otherYear->id,
+            'grade_level' => 1,
+            'room_number' => 1,
+        ]);
+
+        $targetStudent = Student::factory()->create(['student_code' => '45001']);
+        $studentWithMatchingCode = Student::factory()->create(['student_code' => '99101']);
+        $otherYearStudent = Student::factory()->create(['student_code' => '55001']);
+        $targetEnrollment = StudentEnrollment::factory()->withClassGroupInYear($room101)->create([
+            'student_id' => $targetStudent->id,
+            'student_number' => 1,
+        ]);
+        StudentEnrollment::factory()->withClassGroupInYear($room102)->create([
+            'student_id' => $studentWithMatchingCode->id,
+            'student_number' => 1,
+        ]);
+        StudentEnrollment::factory()->withClassGroupInYear($otherYearRoom101)->create([
+            'student_id' => $otherYearStudent->id,
+            'student_number' => 1,
+        ]);
+
+        foreach (['101', 'ม.101'] as $search) {
+            $this->actingAs($staff)
+                ->getJson(route('awards.students.search-students', [
+                    'academic_year_id' => $year->id,
+                    'q' => $search,
+                ]))
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.id', $targetEnrollment->id)
+                ->assertJsonPath('data.0.class_code', '101');
+        }
+    }
+
     public function test_staff_can_upload_and_download_image_attachment(): void
     {
         $staff = $this->staffUser();
@@ -176,7 +232,7 @@ class StudentAwardControllerTest extends TestCase
         ])->assertRedirect();
 
         $this->assertDatabaseHas('attachments', [
-            'attachable_type' => \App\Models\Award::class,
+            'attachable_type' => Award::class,
             'attachable_id' => $award->id,
             'category' => 'image',
         ]);
@@ -291,7 +347,7 @@ class StudentAwardControllerTest extends TestCase
             'award_date' => now()->toDateString(),
         ], [$enrollment->id]);
 
-        app(\App\Services\FileUploadService::class)->uploadFile(
+        app(FileUploadService::class)->uploadFile(
             UploadedFile::fake()->image('photo.jpg'),
             'image',
             $award,
@@ -371,7 +427,7 @@ class StudentAwardControllerTest extends TestCase
         ])->assertRedirect();
 
         $this->assertDatabaseHas('attachments', [
-            'attachable_type' => \App\Models\Award::class,
+            'attachable_type' => Award::class,
             'attachable_id' => $award->id,
             'category' => 'certificate',
         ]);
@@ -558,7 +614,7 @@ class StudentAwardControllerTest extends TestCase
             'award_date' => now()->toDateString(),
         ], [$enrollment->id]);
 
-        app(\App\Services\FileUploadService::class)->uploadFile(
+        app(FileUploadService::class)->uploadFile(
             UploadedFile::fake()->image('photo.jpg'),
             'image',
             $award,
@@ -578,7 +634,7 @@ class StudentAwardControllerTest extends TestCase
         $year = AcademicYear::factory()->create(['status' => 'closed', 'closed_at' => now()]);
         $enrollment = $this->enrollmentInYear($year);
 
-        $award = \App\Models\Award::factory()->student()->create([
+        $award = Award::factory()->student()->create([
             'academic_year_id' => $year->id,
             'created_by' => $staff->id,
         ]);
@@ -594,15 +650,15 @@ class StudentAwardControllerTest extends TestCase
 
     public function test_admin_can_upload_to_closed_year_with_reason(): void
     {
-        \Spatie\Permission\Models\Role::firstOrCreate(['name' => 'admin']);
-        $permission = \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'academic-years.attachments.override']);
-        \Spatie\Permission\Models\Role::findByName('admin')->givePermissionTo($permission);
+        Role::firstOrCreate(['name' => 'admin']);
+        $permission = Permission::firstOrCreate(['name' => 'academic-years.attachments.override']);
+        Role::findByName('admin')->givePermissionTo($permission);
 
         $admin = $this->adminUser();
         $year = AcademicYear::factory()->create(['status' => 'closed', 'closed_at' => now()]);
         $enrollment = $this->enrollmentInYear($year);
 
-        $award = \App\Models\Award::factory()->student()->create([
+        $award = Award::factory()->student()->create([
             'academic_year_id' => $year->id,
             'created_by' => $admin->id,
         ]);
