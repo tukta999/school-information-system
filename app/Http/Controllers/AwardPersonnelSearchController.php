@@ -26,7 +26,8 @@ class AwardPersonnelSearchController extends Controller
 
         $query = Personnel::query()
             ->where('school_id', $school->id)
-            ->where('status', 'active');
+            ->where('status', 'active')
+            ->where('employment_status', Personnel::EMPLOYMENT_STATUS_NORMAL);
 
         if ($search !== '') {
             $query->where(function ($q) use ($search) {

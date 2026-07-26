@@ -75,6 +75,12 @@ class AwardPersonnelSearchControllerTest extends TestCase
             'status' => 'inactive',
         ]);
         Personnel::factory()->create([
+            'school_id' => $this->school->id,
+            'first_name_th' => 'ค้นหาไม่เจอคนเกษียณ',
+            'status' => 'active',
+            'employment_status' => Personnel::EMPLOYMENT_STATUS_RETIRED,
+        ]);
+        Personnel::factory()->create([
             'school_id' => $otherSchool->id,
             'first_name_th' => 'ค้นหาไม่เจอโรงเรียนอื่น',
             'status' => 'active',
@@ -85,6 +91,7 @@ class AwardPersonnelSearchControllerTest extends TestCase
         $response->assertOk()
             ->assertJsonFragment(['first_name' => 'ค้นหาเจอ'])
             ->assertJsonMissing(['first_name' => 'ค้นหาไม่เจอคนปิด'])
+            ->assertJsonMissing(['first_name' => 'ค้นหาไม่เจอคนเกษียณ'])
             ->assertJsonMissing(['first_name' => 'ค้นหาไม่เจอโรงเรียนอื่น']);
     }
 }
