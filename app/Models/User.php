@@ -11,6 +11,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'password', 'email_verified_at'])]
@@ -28,6 +30,24 @@ class User extends Authenticatable
     public function uploadedStudentImportBatches(): HasMany
     {
         return $this->hasMany(StudentImportBatch::class, 'uploaded_by');
+    }
+
+    /** @return Collection<int, Role> */
+    public function assignableRoles(): Collection
+    {
+        $query = Role::query()->with('permissions')->orderBy('name');
+
+        if ($this->hasRole('super_admin')) {
+            return $query->get();
+        }
+
+        $permissionNames = $this->getAllPermissions()->pluck('name');
+
+        return $query
+            ->whereNotIn('name', ['admin', 'super_admin'])
+            ->get()
+            ->filter(fn (Role $role) => $role->permissions->pluck('name')->diff($permissionNames)->isEmpty())
+            ->values();
     }
 
     /**

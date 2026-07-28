@@ -70,6 +70,15 @@ class RolePermissionSeeder extends Seeder
 
         // สร้าง Roles และกำหนดสิทธิ์
 
+        // Role: general_user (สิทธิ์อ่านอย่างเดียวแบบคงที่)
+        $generalUser = Role::firstOrCreate(['name' => 'general_user']);
+        $generalUser->syncPermissions([
+            'dashboard.view',
+            'reports.view',
+            'awards.students.view',
+            'awards.school.view',
+        ]);
+
         // Role: staff
         $staff = Role::firstOrCreate(['name' => 'staff']);
         $staff->syncPermissions([

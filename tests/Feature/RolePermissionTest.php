@@ -23,13 +23,13 @@ class RolePermissionTest extends TestCase
 
     public function test_all_roles_are_created(): void
     {
-        $expectedRoles = ['super_admin', 'admin', 'executive', 'staff'];
+        $expectedRoles = ['super_admin', 'admin', 'executive', 'staff', 'general_user'];
 
         foreach ($expectedRoles as $roleName) {
             $this->assertDatabaseHas('roles', ['name' => $roleName]);
         }
 
-        $this->assertEquals(4, Role::count());
+        $this->assertEquals(5, Role::count());
     }
 
     public function test_all_permissions_are_created(): void
@@ -112,6 +112,18 @@ class RolePermissionTest extends TestCase
         $this->assertFalse($staff->hasPermissionTo('awards.school.approve'));
 
         $this->assertEquals(8, $staff->permissions->count());
+    }
+
+    public function test_general_user_has_only_the_four_read_only_permissions(): void
+    {
+        $generalUser = Role::findByName('general_user');
+
+        $this->assertEqualsCanonicalizing([
+            'dashboard.view',
+            'reports.view',
+            'awards.students.view',
+            'awards.school.view',
+        ], $generalUser->permissions->pluck('name')->all());
     }
 
     public function test_executive_has_correct_permissions(): void
@@ -254,7 +266,7 @@ class RolePermissionTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
 
         // ตรวจสอบว่าไม่มีข้อมูลซ้ำ
-        $this->assertEquals(4, Role::count());
+        $this->assertEquals(5, Role::count());
         $this->assertEquals(41, Permission::count());
 
         // ตรวจสอบว่าสิทธิ์ยังคงถูกต้อง
@@ -263,6 +275,9 @@ class RolePermissionTest extends TestCase
 
         $admin = Role::findByName('admin');
         $this->assertEquals(33, $admin->permissions->count());
+
+        $generalUser = Role::findByName('general_user');
+        $this->assertEquals(4, $generalUser->permissions->count());
     }
 
     public function test_user_can_have_multiple_roles(): void

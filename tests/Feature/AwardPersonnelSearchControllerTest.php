@@ -28,7 +28,7 @@ class AwardPersonnelSearchControllerTest extends TestCase
         $this->get(route('awards.personnel.search'))->assertRedirect(route('login'));
     }
 
-    public function test_executive_can_search_personnel(): void
+    public function test_executive_with_view_only_permission_cannot_search_personnel(): void
     {
         $user = User::factory()->create();
         $user->assignRole('executive');
@@ -40,8 +40,7 @@ class AwardPersonnelSearchControllerTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('awards.personnel.search', ['q' => 'สมชาย']));
 
-        $response->assertOk();
-        $response->assertJsonFragment(['first_name' => 'สมชาย']);
+        $response->assertForbidden();
     }
 
     public function test_staff_can_search_personnel_by_staff_code(): void

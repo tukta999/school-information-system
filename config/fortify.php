@@ -86,7 +86,7 @@ return [
     */
 
     'redirects' => [
-        'logout' => '/login',
+        'logout' => '/',
     ],
 
     /*

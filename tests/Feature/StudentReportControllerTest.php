@@ -142,6 +142,15 @@ class StudentReportControllerTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_general_user_with_report_view_cannot_export_report(): void
+    {
+        [$year] = $this->academicYears();
+
+        $this->actingAs($this->userWithRole('general_user'))
+            ->get(route('students.reports.summary.export', ['academic_year_id' => $year->id]))
+            ->assertForbidden();
+    }
+
     public function test_export_rejects_academic_year_outside_supported_range(): void
     {
         $invalidYear = AcademicYear::factory()->create(['year_be' => 2571, 'year_ce' => 2028]);

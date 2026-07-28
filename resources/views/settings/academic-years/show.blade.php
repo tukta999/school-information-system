@@ -61,14 +61,16 @@
                             <label class="form-label" for="start_date">วันเริ่มต้น</label>
                             <input type="date" id="start_date" name="start_date"
                                    value="{{ old('start_date', $academicYear->start_date?->format('Y-m-d')) }}"
-                                   class="form-control @error('start_date') is-invalid @enderror">
+                                   class="form-control @error('start_date') is-invalid @enderror"
+                                   data-be-datepicker>
                             @error('start_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12 col-md-4">
                             <label class="form-label" for="end_date">วันสิ้นสุด</label>
                             <input type="date" id="end_date" name="end_date"
                                    value="{{ old('end_date', $academicYear->end_date?->format('Y-m-d')) }}"
-                                   class="form-control @error('end_date') is-invalid @enderror">
+                                   class="form-control @error('end_date') is-invalid @enderror"
+                                   data-be-datepicker>
                             @error('end_date') <div class="invalid-feedback">{{ $message }}</div> @enderror
                         </div>
                         <div class="col-12">
@@ -164,14 +166,16 @@
                                 <label class="form-label" for="opens_at">เปิดรอบเมื่อ</label>
                                 <input type="datetime-local" id="opens_at" name="opens_at"
                                        value="{{ old('opens_at', now()->format('Y-m-d\TH:i')) }}"
-                                       class="form-control @error('opens_at') is-invalid @enderror" required>
+                                       class="form-control @error('opens_at') is-invalid @enderror" required
+                                       data-be-datepicker data-enable-time="true">
                                 @error('opens_at') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-12 col-md-4">
                                 <label class="form-label" for="entry_closes_at">ปิดรอบเมื่อ</label>
                                 <input type="datetime-local" id="entry_closes_at" name="entry_closes_at"
                                        value="{{ old('entry_closes_at', now()->addDays(7)->format('Y-m-d\TH:i')) }}"
-                                       class="form-control @error('entry_closes_at') is-invalid @enderror" required>
+                                       class="form-control @error('entry_closes_at') is-invalid @enderror" required
+                                       data-be-datepicker data-enable-time="true">
                                 @error('entry_closes_at') <div class="invalid-feedback">{{ $message }}</div> @enderror
                             </div>
                             <div class="col-12 col-md-4">

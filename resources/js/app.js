@@ -11,16 +11,23 @@ import { initPersonnelIndexes } from './personnel-index.js';
    Theme (Dark / Light Mode)
    ================================================================ */
 function getTheme() {
-    return localStorage.getItem('theme') || 'light';
+    const savedTheme = localStorage.getItem('theme');
+    if (savedTheme === 'dark' || savedTheme === 'light') return savedTheme;
+
+    return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
-function applyTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('theme', theme);
+function applyTheme(theme, persist = true) {
+    const resolvedTheme = theme === 'dark' ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-theme', resolvedTheme);
+    if (persist) localStorage.setItem('theme', resolvedTheme);
 
     const icon = document.getElementById('themeIcon');
+    const button = document.getElementById('themeToggleBtn');
+    button?.setAttribute('aria-pressed', resolvedTheme === 'dark' ? 'true' : 'false');
+
     if (!icon) return;
-    if (theme === 'dark') {
+    if (resolvedTheme === 'dark') {
         icon.classList.replace('bi-moon-fill', 'bi-sun-fill');
     } else {
         icon.classList.replace('bi-sun-fill', 'bi-moon-fill');
@@ -39,6 +46,9 @@ function applySidebarCollapsed(collapsed) {
     if (!shell) return;
     shell.classList.toggle('sidebar-collapsed', collapsed);
     localStorage.setItem('sidebar-collapsed', collapsed ? '1' : '0');
+
+    document.getElementById('sidebarCollapseDesktop')
+        ?.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
 }
 
 /* ================================================================
@@ -55,16 +65,38 @@ document.addEventListener('DOMContentLoaded', () => {
     /* ---- Personnel index search ---- */
     initPersonnelIndexes();
 
+    /* ---- Sidebar section collapse persistence ---- */
+    document.querySelectorAll('.sidebar-section-items').forEach(collapseEl => {
+        const id = collapseEl.id;
+        if (!id) return;
+        const toggleBtn = document.querySelector(`[data-bs-target="#${id}"]`);
+        const key = 'sidebar-section-' + id;
+        if (!collapseEl.querySelector('.nav-link.active')) {
+            if (localStorage.getItem(key) === '0') {
+                collapseEl.classList.remove('show');
+                toggleBtn?.setAttribute('aria-expanded', 'false');
+            }
+        }
+        collapseEl.addEventListener('show.bs.collapse', () => localStorage.setItem(key, '1'));
+        collapseEl.addEventListener('hide.bs.collapse', () => localStorage.setItem(key, '0'));
+    });
+
     /* ---- Theme init ---- */
-    applyTheme(getTheme());
+    applyTheme(getTheme(), false);
 
     document.getElementById('themeToggleBtn')?.addEventListener('click', () => {
         applyTheme(getTheme() === 'dark' ? 'light' : 'dark');
     });
 
-    /* ---- Sidebar collapse (desktop) — two triggers ---- */
+    const colorScheme = window.matchMedia('(prefers-color-scheme: dark)');
+    colorScheme.addEventListener?.('change', (event) => {
+        if (!localStorage.getItem('theme')) {
+            applyTheme(event.matches ? 'dark' : 'light', false);
+        }
+    });
+
+    /* ---- Sidebar collapse (desktop) ---- */
     const handleCollapseToggle = () => applySidebarCollapsed(!getSidebarCollapsed());
-    document.getElementById('sidebarCollapseBtn')?.addEventListener('click', handleCollapseToggle);
     document.getElementById('sidebarCollapseDesktop')?.addEventListener('click', handleCollapseToggle);
 
     /* Apply saved collapsed state on load */

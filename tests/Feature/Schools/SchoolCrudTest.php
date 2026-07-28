@@ -129,6 +129,19 @@ class SchoolCrudTest extends TestCase
             ->assertSee($school->name_th);
     }
 
+    public function test_school_logo_is_publicly_available_for_the_public_dashboard(): void
+    {
+        Storage::fake('local');
+        $path = 'schools/logos/public-school-logo.png';
+        Storage::disk('local')->put($path, 'public-logo-content');
+        $school = School::factory()->create(['logo_path' => $path]);
+
+        $response = $this->get(route('settings.schools.logo', $school));
+
+        $response->assertOk();
+        $this->assertSame('public-logo-content', $response->streamedContent());
+    }
+
     // ─── Edit / Update ─────────────────────────────────────────────────────
 
     public function test_admin_can_edit_school(): void

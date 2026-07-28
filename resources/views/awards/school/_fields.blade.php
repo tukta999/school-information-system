@@ -188,7 +188,8 @@
                        name="award_date"
                        value="{{ old('award_date', $award?->award_date?->format('Y-m-d')) }}"
                        class="form-control @error('award_date') is-invalid @enderror"
-                       required>
+                       required
+                       data-be-datepicker>
                 @error('award_date')
                     <div class="invalid-feedback">{{ $message }}</div>
                 @enderror

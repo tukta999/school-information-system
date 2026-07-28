@@ -61,8 +61,11 @@ class LoginTest extends TestCase
 
         $response = $this->actingAs($user)->post('/logout');
 
-        $response->assertRedirect('/login');
+        $response->assertRedirect(route('public.dashboard'));
         $this->assertGuest();
+        $this->get(route('public.dashboard'))
+            ->assertOk()
+            ->assertSee('dashboard-page', false);
     }
 
     public function test_registration_route_is_not_available(): void

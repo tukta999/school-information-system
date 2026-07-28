@@ -12,7 +12,7 @@ class StudentReportController extends Controller
 {
     public function export(Request $request, StudentReportService $reportService): StreamedResponse
     {
-        $this->authorize('students.export');
+        $this->authorize('reports.export');
 
         $academicYear = AcademicYear::validYear()->findOrFail($request->integer('academic_year_id'));
         $spreadsheet = $reportService->workbook($academicYear);

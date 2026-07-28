@@ -18,20 +18,19 @@ use App\Http\Controllers\StudentImportController;
 use App\Http\Controllers\StudentImportHistoryController;
 use App\Http\Controllers\StudentPromotionController;
 use App\Http\Controllers\StudentReportController;
+use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return auth()->check()
-        ? redirect()->route('dashboard')
-        : redirect()->route('login');
-});
+Route::get('/', DashboardController::class)->name('public.dashboard');
 
-Route::get('/dashboard', DashboardController::class)->middleware('auth')->name('dashboard');
+Route::get('/dashboard', DashboardController::class)
+    ->middleware(['auth', 'can:dashboard.view'])
+    ->name('dashboard');
 
 Route::middleware('auth')->prefix('students')->name('students.')->group(function () {
     Route::get('/', [StudentController::class, 'index'])->middleware('can:students.view')->name('index');
     Route::get('/export', [StudentController::class, 'export'])->middleware('can:students.export')->name('export');
-    Route::get('/reports/summary.xlsx', [StudentReportController::class, 'export'])->middleware('can:students.export')->name('reports.summary.export');
+    Route::get('/reports/summary.xlsx', [StudentReportController::class, 'export'])->middleware('can:reports.export')->name('reports.summary.export');
     Route::get('/create', [StudentController::class, 'create'])->middleware('can:students.manage')->name('create');
     Route::post('/', [StudentController::class, 'store'])->middleware('can:students.manage')->name('store');
 
@@ -97,6 +96,9 @@ Route::middleware('auth')->prefix('awards')->name('awards.')->group(function () 
     });
 });
 
+Route::get('/settings/schools/{school}/logo', [SchoolController::class, 'logo'])
+    ->name('settings.schools.logo');
+
 Route::middleware('auth')->prefix('settings/schools')->name('settings.schools.')->group(function () {
     Route::get('/', [SchoolController::class, 'index'])->middleware('can:schools.view')->name('index');
     Route::get('/create', [SchoolController::class, 'create'])->middleware('can:schools.manage')->name('create');
@@ -105,7 +107,6 @@ Route::middleware('auth')->prefix('settings/schools')->name('settings.schools.')
     Route::get('/{school}/edit', [SchoolController::class, 'edit'])->middleware('can:schools.manage')->name('edit');
     Route::put('/{school}', [SchoolController::class, 'update'])->middleware('can:schools.manage')->name('update');
     Route::delete('/{school}', [SchoolController::class, 'destroy'])->middleware('can:schools.manage')->name('destroy');
-    Route::get('/{school}/logo', [SchoolController::class, 'logo'])->name('logo');
     Route::delete('/{school}/logo', [SchoolController::class, 'deleteLogo'])->middleware('can:schools.manage')->name('logo.delete');
     Route::post('/{school}/set-default', [SchoolController::class, 'setDefault'])->middleware('can:schools.manage')->name('set-default');
     Route::patch('/{school}/toggle-active', [SchoolController::class, 'toggleActive'])->middleware('can:schools.manage')->name('toggle-active');
@@ -193,4 +194,19 @@ Route::middleware(['auth', 'can:academic-years.manage'])
         Route::patch('/{academicYear}/historical-entry-windows/{historicalEntryWindow}/cancel', [HistoricalEntryWindowController::class, 'cancel'])
             ->middleware('can:historical-entry-windows.manage')
             ->name('historical-entry-windows.cancel');
+    });
+
+Route::middleware(['auth', 'can:users.view'])
+    ->prefix('settings/users')
+    ->name('settings.users.')
+    ->group(function () {
+        Route::get('/', [UserController::class, 'index'])->name('index');
+        Route::get('/create', [UserController::class, 'create'])
+            ->middleware('can:users.create')->name('create');
+        Route::post('/', [UserController::class, 'store'])
+            ->middleware('can:users.create')->name('store');
+        Route::get('/{user}/permissions', [UserController::class, 'editPermissions'])
+            ->middleware('can:users.update')->name('permissions.edit');
+        Route::put('/{user}/permissions', [UserController::class, 'updatePermissions'])
+            ->middleware('can:users.update')->name('permissions.update');
     });

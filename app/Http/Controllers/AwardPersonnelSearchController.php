@@ -15,7 +15,9 @@ class AwardPersonnelSearchController extends Controller
     public function search(Request $request)
     {
         abort_unless(
-            $request->user()->can('awards.students.view') || $request->user()->can('awards.school.view'),
+            $request->user()->can('awards.students.manage-own')
+                || $request->user()->can('awards.students.manage-all')
+                || $request->user()->can('awards.school.manage-all'),
             403
         );
 
