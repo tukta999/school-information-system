@@ -3,7 +3,7 @@
 @section('title', 'จัดการผู้ใช้งาน')
 
 @section('content')
-    <div class="users-index-page">
+    <div class="users-index-page" data-live-filter data-live-filter-results="userResults">
         <header class="users-index-header mb-4">
             <div class="min-w-0">
                 <h1 class="h4 fw-semibold mb-1">จัดการผู้ใช้งาน</h1>
@@ -17,20 +17,21 @@
             @endcan
         </header>
 
-        <form method="GET" action="{{ route('settings.users.index') }}" class="users-filter-bar mb-3" role="search">
+        <form method="GET" action="{{ route('settings.users.index') }}"
+              class="users-filter-bar live-filter-bar mb-3" role="search" data-live-filter-form>
             <div class="users-filter-search">
                 <label for="users-search" class="form-label">ค้นหา</label>
                 <div class="users-search-control">
                     <i class="bi bi-search" aria-hidden="true"></i>
                     <input type="search" id="users-search" name="q" value="{{ $search }}"
                            class="form-control" autocomplete="off" maxlength="100"
-                           placeholder="ชื่อหรืออีเมล">
-                    @if ($search !== '')
-                        <a href="{{ route('settings.users.index') }}" class="users-search-clear"
-                           title="ล้างคำค้นหา" aria-label="ล้างคำค้นหา">
-                            <i class="bi bi-x-lg" aria-hidden="true"></i>
-                        </a>
-                    @endif
+                           placeholder="ชื่อหรืออีเมล"
+                           data-live-filter-query data-live-filter-primary-query>
+                    <button type="button"
+                            class="users-search-clear live-filter-clear-query {{ $search === '' ? 'd-none' : '' }}"
+                            data-live-filter-clear-query title="ล้างคำค้นหา" aria-label="ล้างคำค้นหา">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
                 </div>
             </div>
             <div class="users-filter-actions">
@@ -38,9 +39,15 @@
                     <button type="submit" class="btn btn-primary">ค้นหา</button>
                 </noscript>
             </div>
+            <div class="live-filter-feedback w-100">
+                <span data-live-filter-status role="status" aria-live="polite" aria-atomic="true">
+                    {{ $users->total() > 0 ? 'พบ '.number_format($users->total()).' รายการ' : 'ไม่พบรายการที่ตรงกับตัวกรอง' }}
+                </span>
+            </div>
         </form>
 
-        <div class="users-table-shell">
+        <section id="userResults" class="users-table-shell" data-live-filter-results
+                 data-result-count="{{ $users->total() }}" aria-live="polite">
             <div class="table-responsive">
                 <table class="table users-table align-middle mb-0">
                     <thead>
@@ -121,6 +128,6 @@
                     {{ $users->links() }}
                 </div>
             @endif
-        </div>
+        </section>
     </div>
 @endsection

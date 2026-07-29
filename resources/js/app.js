@@ -4,6 +4,7 @@ import './class-group-picker.js';
 import './student-award-attachments.js';
 import './dashboard.js';
 import { initBEDatepickers } from './be-datepicker.js';
+import { initLiveFilters } from './live-filter.js';
 import { initPersonnelForms } from './personnel-form.js';
 import { initPersonnelIndexes } from './personnel-index.js';
 
@@ -64,6 +65,9 @@ document.addEventListener('DOMContentLoaded', () => {
 
     /* ---- Personnel index search ---- */
     initPersonnelIndexes();
+
+    /* ---- Shared real-time filtering ---- */
+    initLiveFilters();
 
     /* ---- Sidebar section collapse persistence ---- */
     document.querySelectorAll('.sidebar-section-items').forEach(collapseEl => {

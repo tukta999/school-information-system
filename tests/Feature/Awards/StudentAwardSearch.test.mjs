@@ -119,13 +119,13 @@ test('search status is shown, marked as an error, and cleared', () => {
 test('a one-character query triggers the debounced search', async () => {
     const { search, query } = makeSearch();
     const calls = [];
-    search.search = page => calls.push(page);
+    search.search = (...args) => calls.push(args);
 
     query.value = 'ก';
-    query.handlers.input();
+    query.handlers.input({ isComposing: false });
     await new Promise(resolve => setTimeout(resolve, 500));
 
-    assert.deepEqual(calls, [1]);
+    assert.deepEqual(calls, [[1, { historyMode: 'replace' }]]);
 });
 
 test('loading browser history restores defaults without pushing new history', () => {
@@ -142,7 +142,7 @@ test('loading browser history restores defaults without pushing new history', ()
     assert.equal(query.value, '');
     assert.equal(academicYear.value, '10');
     assert.equal(perPage.value, '20');
-    assert.deepEqual(calls, [[1, false]]);
+    assert.deepEqual(calls, [[1, { historyMode: 'none' }]]);
 });
 
 test('all academic years remains an explicit query parameter', () => {

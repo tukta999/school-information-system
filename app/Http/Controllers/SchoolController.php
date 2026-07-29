@@ -15,17 +15,34 @@ class SchoolController extends Controller
         private SchoolContextService $schoolContextService
     ) {}
 
-    public function index()
+    public function index(Request $request)
     {
         $this->authorize('schools.view');
 
+        $search = mb_substr(trim((string) $request->query('q')), 0, 100);
+        $status = (string) $request->query('status');
+
         $schools = School::with(['creator', 'updater'])
+            ->when($search !== '', function ($query) use ($search) {
+                $pattern = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $search).'%';
+
+                $query->where(function ($nested) use ($pattern) {
+                    $nested->where('name_th', 'like', $pattern)
+                        ->orWhere('name_en', 'like', $pattern)
+                        ->orWhere('short_name', 'like', $pattern)
+                        ->orWhere('school_code', 'like', $pattern)
+                        ->orWhere('affiliation', 'like', $pattern);
+                });
+            })
+            ->when($status === 'active', fn ($query) => $query->where('is_active', true))
+            ->when($status === 'inactive', fn ($query) => $query->where('is_active', false))
             ->orderBy('is_default', 'desc')
             ->orderBy('is_active', 'desc')
             ->orderBy('name_th')
-            ->paginate(20);
+            ->paginate(20)
+            ->withQueryString();
 
-        return view('settings.schools.index', compact('schools'));
+        return view('settings.schools.index', compact('schools', 'search', 'status'));
     }
 
     public function create()
@@ -44,7 +61,7 @@ class SchoolController extends Controller
         // จัดการ logo
         if ($request->hasFile('logo')) {
             $file = $request->file('logo');
-            $filename = time() . '_' . $file->getClientOriginalName();
+            $filename = time().'_'.$file->getClientOriginalName();
             $path = $file->storeAs('schools/logos', $filename, 'local');
             $data['logo_path'] = $path;
         }
@@ -91,7 +108,7 @@ class SchoolController extends Controller
             }
 
             $file = $request->file('logo');
-            $filename = time() . '_' . $file->getClientOriginalName();
+            $filename = time().'_'.$file->getClientOriginalName();
             $path = $file->storeAs('schools/logos', $filename, 'local');
             $data['logo_path'] = $path;
         }

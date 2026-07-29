@@ -7,19 +7,109 @@ function debounce(fn, delay) {
 }
 
 function renderPagination(container, meta, onPageClick) {
+    if (!container) return;
+
     container.innerHTML = '';
     if (!meta || meta.last_page <= 1) {
+        container.classList.add('d-none');
         return;
     }
 
-    for (let page = 1; page <= meta.last_page; page += 1) {
+    container.classList.remove('d-none');
+
+    const currentPage = Number(meta.current_page) || 1;
+    const lastPage = Number(meta.last_page) || 1;
+    const pageNumbers = [...new Set([
+        1,
+        lastPage,
+        currentPage - 1,
+        currentPage,
+        currentPage + 1,
+    ].filter((page) => page >= 1 && page <= lastPage))].sort((a, b) => a - b);
+
+    const appendButton = ({ label, page, icon, active = false, disabled = false }) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `btn btn-sm ${page === meta.current_page ? 'btn-primary' : 'btn-outline-secondary'}`;
-        btn.textContent = String(page);
-        btn.addEventListener('click', () => onPageClick(page));
+        btn.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-outline-secondary'}`;
+        btn.setAttribute('aria-label', label);
+        btn.disabled = disabled;
+
+        if (active) btn.setAttribute('aria-current', 'page');
+        if (icon) {
+            const iconElement = document.createElement('i');
+            iconElement.className = `bi ${icon}`;
+            iconElement.setAttribute('aria-hidden', 'true');
+            btn.appendChild(iconElement);
+        } else {
+            btn.textContent = String(page);
+        }
+
+        if (!active && !disabled) btn.addEventListener('click', () => onPageClick(page));
         container.appendChild(btn);
-    }
+    };
+
+    appendButton({
+        label: 'หน้าก่อนหน้า',
+        page: currentPage - 1,
+        icon: 'bi-chevron-left',
+        disabled: currentPage === 1,
+    });
+
+    let previousPage = null;
+    pageNumbers.forEach((page) => {
+        if (previousPage !== null && page > previousPage + 1) {
+            const ellipsis = document.createElement('span');
+            ellipsis.className = 'picker-pagination-ellipsis text-muted px-1';
+            ellipsis.textContent = '…';
+            ellipsis.setAttribute('aria-hidden', 'true');
+            container.appendChild(ellipsis);
+        }
+
+        appendButton({
+            label: `ไปหน้าที่ ${page}`,
+            page,
+            active: page === currentPage,
+        });
+        previousPage = page;
+    });
+
+    appendButton({
+        label: 'หน้าถัดไป',
+        page: currentPage + 1,
+        icon: 'bi-chevron-right',
+        disabled: currentPage === lastPage,
+    });
+}
+
+function bindPickerSearch(input, clearButton, onSearch) {
+    if (!input) return;
+
+    const scheduleSearch = debounce(onSearch, 300);
+    const syncClearButton = () => {
+        clearButton?.classList.toggle('d-none', input.value.trim() === '');
+    };
+
+    input.addEventListener('input', (event) => {
+        syncClearButton();
+        if (!event.isComposing) scheduleSearch();
+    });
+    input.addEventListener('compositionend', () => {
+        syncClearButton();
+        scheduleSearch();
+    });
+    clearButton?.addEventListener('click', () => {
+        input.value = '';
+        input.focus();
+        syncClearButton();
+        onSearch();
+    });
+
+    syncClearButton();
+}
+
+function setPickerLoading(results, loading) {
+    results?.classList.toggle('is-loading', loading);
+    results?.setAttribute('aria-busy', loading ? 'true' : 'false');
 }
 function studentLabel(item) {
     return `${item.student_code} - ${item.prefix}${item.first_name} ${item.last_name} (${item.class_code} เลขที่ ${item.student_number})`;
@@ -37,12 +127,14 @@ class StudentPicker {
         this.page = 1;
 
         this.searchInput = document.getElementById('studentPickerSearch');
+        this.clearSearchButton = document.getElementById('studentPickerClearSearch');
         this.resultsEl = document.getElementById('studentPickerResults');
         this.paginationEl = document.getElementById('studentPickerPagination');
         this.listEl = document.getElementById('selectedStudentsList');
         this.emptyEl = document.getElementById('selectedStudentsEmpty');
+        this.controller = null;
 
-        this.searchInput?.addEventListener('input', debounce(() => this.search(1), 300));
+        bindPickerSearch(this.searchInput, this.clearSearchButton, () => this.search(1));
         document.getElementById('studentPickerModal')?.addEventListener('show.bs.modal', () => this.search(1));
 
         this.renderSelected();
@@ -54,10 +146,17 @@ class StudentPicker {
 
         const academicYearId = this.yearSelect ? this.yearSelect.value : '';
         if (!academicYearId) {
+            this.controller?.abort();
+            this.controller = null;
             this.resultsEl.innerHTML = '<div class="text-muted small p-2">กรุณาเลือกปีการศึกษาก่อนค้นหา</div>';
+            renderPagination(this.paginationEl, null, () => {});
+            setPickerLoading(this.resultsEl, false);
             return;
         }
 
+        this.controller?.abort();
+        const request = new AbortController();
+        this.controller = request;
         this.page = page;
         const params = new URLSearchParams({
             academic_year_id: academicYearId,
@@ -65,17 +164,29 @@ class StudentPicker {
             page: String(page),
         });
 
-        const response = await fetch(`${this.searchUrl}?${params.toString()}`, {
-            headers: { Accept: 'application/json' },
-        });
+        setPickerLoading(this.resultsEl, true);
 
-        if (!response.ok) {
-            this.resultsEl.innerHTML = '<div class="text-danger small p-2">เกิดข้อผิดพลาดในการค้นหา</div>';
-            return;
+        try {
+            const response = await fetch(`${this.searchUrl}?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: request.signal,
+            });
+
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            const data = await response.json();
+            this.renderResults(data);
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                this.resultsEl.innerHTML = '<div class="text-danger small p-2">เกิดข้อผิดพลาดในการค้นหา</div>';
+                renderPagination(this.paginationEl, null, () => {});
+            }
+        } finally {
+            if (this.controller === request) {
+                this.controller = null;
+                setPickerLoading(this.resultsEl, false);
+            }
         }
-
-        const data = await response.json();
-        this.renderResults(data);
     }
 
     renderResults(data) {
@@ -89,7 +200,11 @@ class StudentPicker {
             const row = document.createElement('button');
             row.type = 'button';
             row.className = 'list-group-item list-group-item-action d-flex justify-content-between align-items-center';
-            row.innerHTML = `<span>${studentLabel(item)}</span>`;
+
+            const label = document.createElement('span');
+            label.className = 'text-start';
+            label.textContent = studentLabel(item);
+            row.appendChild(label);
 
             const isSelected = this.selected.has(item.id);
             const badge = document.createElement('span');
@@ -146,12 +261,14 @@ class PersonnelPicker {
         this.page = 1;
 
         this.searchInput = document.getElementById('personnelPickerSearch');
+        this.clearSearchButton = document.getElementById('personnelPickerClearSearch');
         this.resultsEl = document.getElementById('personnelPickerResults');
         this.paginationEl = document.getElementById('personnelPickerPagination');
         this.listEl = document.getElementById('selectedPersonnelList');
         this.emptyEl = document.getElementById('selectedPersonnelEmpty');
+        this.controller = null;
 
-        this.searchInput?.addEventListener('input', debounce(() => this.search(1), 300));
+        bindPickerSearch(this.searchInput, this.clearSearchButton, () => this.search(1));
         document.getElementById('personnelPickerModal')?.addEventListener('show.bs.modal', () => this.search(1));
 
         this.renderSelected();
@@ -162,23 +279,38 @@ class PersonnelPicker {
             return;
         }
 
+        this.controller?.abort();
+        const request = new AbortController();
+        this.controller = request;
         this.page = page;
         const params = new URLSearchParams({
             q: this.searchInput?.value || '',
             page: String(page),
         });
 
-        const response = await fetch(`${this.searchUrl}?${params.toString()}`, {
-            headers: { Accept: 'application/json' },
-        });
+        setPickerLoading(this.resultsEl, true);
 
-        if (!response.ok) {
-            this.resultsEl.innerHTML = '<div class="text-danger small p-2">เกิดข้อผิดพลาดในการค้นหา</div>';
-            return;
+        try {
+            const response = await fetch(`${this.searchUrl}?${params.toString()}`, {
+                headers: { Accept: 'application/json' },
+                signal: request.signal,
+            });
+
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+
+            const data = await response.json();
+            this.renderResults(data);
+        } catch (error) {
+            if (error.name !== 'AbortError') {
+                this.resultsEl.innerHTML = '<div class="text-danger small p-2">เกิดข้อผิดพลาดในการค้นหา</div>';
+                renderPagination(this.paginationEl, null, () => {});
+            }
+        } finally {
+            if (this.controller === request) {
+                this.controller = null;
+                setPickerLoading(this.resultsEl, false);
+            }
         }
-
-        const data = await response.json();
-        this.renderResults(data);
     }
     renderResults(data) {
         this.resultsEl.innerHTML = '';
@@ -648,28 +780,35 @@ export class StudentAwardSearch {
     }
 
     _bindEvents() {
-        const debouncedSearch = debounce(() => this.search(1), 450);
+        const debouncedSearch = debounce(() => this.search(1, { historyMode: 'replace' }), 320);
 
-        this.queryInput?.addEventListener('input', () => {
+        this.queryInput?.addEventListener('input', (event) => {
+            this._syncClearBtn();
+            this.controller?.abort();
+            if (!event?.isComposing) debouncedSearch();
+        });
+        this.queryInput?.addEventListener('compositionend', () => {
             this._syncClearBtn();
             debouncedSearch();
         });
 
         this.form.addEventListener('submit', event => {
             event.preventDefault();
-            this.search(1);
+            this.search(1, { historyMode: 'replace' });
         });
 
         // ปุ่มล้างคำค้น
         this.clearBtn?.addEventListener('click', () => {
             if (this.queryInput) this.queryInput.value = '';
             this._syncClearBtn();
-            this.search(1);
+            this.search(1, { historyMode: 'replace' });
         });
 
         // Dropdown — ค้นหาทันที
         this.changeFields.forEach(id => {
-            document.getElementById(id)?.addEventListener('change', () => this.search(1));
+            document.getElementById(id)?.addEventListener('change', () => {
+                this.search(1, { historyMode: 'replace' });
+            });
         });
 
         // Intercept pagination clicks (event delegation)
@@ -679,7 +818,7 @@ export class StudentAwardSearch {
             e.preventDefault();
             const url = new URL(link.href, window.location.href);
             const page = parseInt(url.searchParams.get('page') || '1', 10);
-            this.search(page);
+            this.search(page, { historyMode: 'push', scrollToResults: true });
         });
 
         // ปุ่ม ล้างตัวกรอง — ปล่อยให้ navigate ปกติ (ไม่ intercept)
@@ -725,17 +864,13 @@ export class StudentAwardSearch {
         return `${url.pathname}${url.search}`;
     }
 
-    async search(page = 1, updateHistory = true) {
+    async search(page = 1, { historyMode = 'replace', scrollToResults = false } = {}) {
         // ยกเลิก request ก่อนหน้า
         if (this.controller) this.controller.abort();
         this.controller = new AbortController();
 
         const params = this._buildParams(page);
         const newUrl = this._buildUrl(params);
-        const currentUrl = `${window.location.pathname}${window.location.search}`;
-        if (updateHistory && newUrl !== currentUrl) {
-            window.history.pushState({ page }, '', newUrl);
-        }
 
         this._setStatus('กำลังค้นหา...');
 
@@ -752,7 +887,21 @@ export class StudentAwardSearch {
 
             const data = await res.json();
             this.container.innerHTML = data.html;
+
+            const currentUrl = `${window.location.pathname}${window.location.search}`;
+            if (newUrl !== currentUrl) {
+                if (historyMode === 'push') {
+                    window.history.pushState({ page }, '', newUrl);
+                } else if (historyMode === 'replace') {
+                    window.history.replaceState({ page }, '', newUrl);
+                }
+            }
+
             this._setStatus('');
+
+            if (scrollToResults) {
+                this.container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         } catch (err) {
             if (err.name === 'AbortError') return;
             this._setStatus('เกิดข้อผิดพลาดในการค้นหา กรุณาลองใหม่อีกครั้ง', true);
@@ -775,7 +924,7 @@ export class StudentAwardSearch {
 
         const requestedPage = parseInt(params.get('page') || '1', 10);
         const page = Number.isInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1;
-        this.search(page, false);
+        this.search(page, { historyMode: 'none' });
     }
 }
 

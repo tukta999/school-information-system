@@ -3,6 +3,7 @@
 @section('title', 'กลุ่มสาระ/งาน/ฝ่าย')
 
 @section('content')
+    <div data-live-filter data-live-filter-results="organizationalUnitResults">
     <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-4">
         <div>
             <h1 class="h4 fw-semibold mb-1">กลุ่มสาระ/งาน/ฝ่าย</h1>
@@ -30,19 +31,25 @@
         </div>
     @endunless
 
-    <form method="GET" action="{{ route('settings.organizational-units.index') }}" class="card p-3 mb-3">
+    <form method="GET" action="{{ route('settings.organizational-units.index') }}" class="live-filter-bar mb-3"
+          role="search" data-live-filter-form>
         <div class="row g-2 align-items-end">
             <div class="col-12 col-lg-5">
                 <label for="unit-search" class="form-label">ค้นหา</label>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-search" aria-hidden="true"></i></span>
+                <div class="live-filter-search-control">
+                    <i class="bi bi-search" aria-hidden="true"></i>
                     <input type="search" id="unit-search" name="q" value="{{ $search }}" class="form-control"
-                           placeholder="ค้นหาจากรหัสหรือชื่อ">
+                           placeholder="ค้นหาจากรหัสหรือชื่อ" autocomplete="off"
+                           data-live-filter-query data-live-filter-primary-query>
+                    <button type="button" class="live-filter-clear-query {{ $search === '' ? 'd-none' : '' }}"
+                            data-live-filter-clear-query title="ล้างคำค้นหา" aria-label="ล้างคำค้นหา">
+                        <i class="bi bi-x-lg" aria-hidden="true"></i>
+                    </button>
                 </div>
             </div>
             <div class="col-6 col-lg-3">
                 <label for="unit-type-filter" class="form-label">ประเภท</label>
-                <select id="unit-type-filter" name="type" class="form-select">
+                <select id="unit-type-filter" name="type" class="form-select" data-live-filter-control>
                     <option value="">ทั้งหมด</option>
                     @foreach (\App\Models\OrganizationalUnit::TYPE_LABELS as $typeValue => $label)
                         <option value="{{ $typeValue }}" @selected($type === $typeValue)>{{ $label }}</option>
@@ -51,35 +58,33 @@
             </div>
             <div class="col-6 col-lg-2">
                 <label for="unit-status-filter" class="form-label">สถานะ</label>
-                <select id="unit-status-filter" name="status" class="form-select">
+                <select id="unit-status-filter" name="status" class="form-select" data-live-filter-control>
                     <option value="">ทั้งหมด</option>
                     <option value="active" @selected($status === 'active')>เปิดใช้งาน</option>
                     <option value="inactive" @selected($status === 'inactive')>ปิดใช้งาน</option>
                 </select>
             </div>
-            <div class="col-12 col-lg-2 d-flex gap-2">
-                <button type="submit" class="btn btn-primary flex-grow-1">
-                    <i class="bi bi-funnel" aria-hidden="true"></i>
-                    <span>กรอง</span>
+            <div class="col-12 col-lg-2 live-filter-actions">
+                <button type="button"
+                        class="btn btn-outline-secondary {{ $search === '' && $type === '' && $status === '' ? 'd-none' : '' }}"
+                        data-live-filter-clear>
+                    <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i>
+                    <span>ล้างตัวกรอง</span>
                 </button>
-                @if ($search !== '' || $type !== '' || $status !== '')
-                    <a href="{{ route('settings.organizational-units.index') }}" class="btn btn-outline-secondary"
-                       title="ล้างตัวกรอง" aria-label="ล้างตัวกรอง">
-                        <i class="bi bi-x-lg" aria-hidden="true"></i>
-                    </a>
-                @endif
+                <noscript>
+                    <button type="submit" class="btn btn-primary">ค้นหา</button>
+                </noscript>
             </div>
+        </div>
+        <div class="live-filter-feedback">
+            <span data-live-filter-status role="status" aria-live="polite" aria-atomic="true">
+                {{ $units->total() > 0 ? 'พบ '.number_format($units->total()).' รายการ' : 'ไม่พบรายการที่ตรงกับตัวกรอง' }}
+            </span>
         </div>
     </form>
 
-    <div class="card overflow-hidden">
-        @if ($units->total() > 0)
-            <div class="px-3 pt-3 pb-1 text-muted small">
-                แสดง {{ number_format($units->firstItem()) }}-{{ number_format($units->lastItem()) }}
-                จากทั้งหมด <strong>{{ number_format($units->total()) }}</strong> รายการ
-            </div>
-        @endif
-
+    <section id="organizationalUnitResults" class="card overflow-hidden" data-live-filter-results
+             data-result-count="{{ $units->total() }}" aria-live="polite">
         <div class="table-responsive">
             <table class="table table-hover align-middle mb-0">
                 <thead class="table-light">
@@ -152,5 +157,6 @@
         @if ($units->hasPages())
             <div class="px-3 py-2">{{ $units->links() }}</div>
         @endif
+    </section>
     </div>
 @endsection

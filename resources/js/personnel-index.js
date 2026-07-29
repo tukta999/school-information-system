@@ -116,8 +116,9 @@ export function initPersonnelIndexes() {
 
         const scheduleFilter = () => {
             window.clearTimeout(debounceTimer);
+            activeRequest?.abort();
             updateFilterActions();
-            if (searchStatus) searchStatus.textContent = 'กำลังค้นหา...';
+            if (searchStatus) searchStatus.textContent = 'กำลังเตรียมผลการค้นหา...';
             debounceTimer = window.setTimeout(runFilter, SEARCH_DEBOUNCE_MS);
         };
 
@@ -125,7 +126,10 @@ export function initPersonnelIndexes() {
             event.preventDefault();
             runFilter();
         });
-        searchInput.addEventListener('input', scheduleFilter);
+        searchInput.addEventListener('input', (event) => {
+            if (!event.isComposing) scheduleFilter();
+        });
+        searchInput.addEventListener('compositionend', scheduleFilter);
         filterInputs.forEach((input) => input.addEventListener('change', runFilter));
 
         clearSearchButton?.addEventListener('click', () => {
@@ -146,6 +150,7 @@ export function initPersonnelIndexes() {
         window.addEventListener('popstate', () => {
             const url = new URL(window.location.href);
 
+            window.clearTimeout(debounceTimer);
             searchInput.value = url.searchParams.get('q') || '';
             filterInputs.forEach((input) => {
                 input.value = url.searchParams.get(input.name) || '';
