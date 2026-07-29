@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Env;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Validator;
@@ -16,7 +17,8 @@ class CreateSuperAdmin extends Command
      *
      * @var string
      */
-    protected $signature = 'user:create-super-admin';
+    protected $signature = 'user:create-super-admin
+                            {--from-env : อ่านข้อมูลจาก INITIAL_ADMIN_NAME, INITIAL_ADMIN_EMAIL และ INITIAL_ADMIN_PASSWORD}';
 
     /**
      * The console command description.
@@ -41,11 +43,13 @@ class CreateSuperAdmin extends Command
             return Command::FAILURE;
         }
 
-        // ถามข้อมูลจากผู้ใช้
-        $name = $this->ask('ชื่อที่แสดง');
-        $email = $this->ask('อีเมล');
-        $password = $this->secret('รหัสผ่าน');
-        $passwordConfirmation = $this->secret('ยืนยันรหัสผ่าน');
+        $credentials = $this->resolveCredentials();
+
+        if ($credentials === null) {
+            return Command::FAILURE;
+        }
+
+        [$name, $email, $password, $passwordConfirmation] = $credentials;
 
         // แปลงอีเมลเป็นตัวพิมพ์เล็กก่อนตรวจสอบ
         $email = strtolower($email);
@@ -101,6 +105,10 @@ class CreateSuperAdmin extends Command
                 $this->info('  อีเมล: '.$user->email);
             });
 
+            if ($this->option('from-env')) {
+                $this->warn('ลบ INITIAL_ADMIN_NAME, INITIAL_ADMIN_EMAIL และ INITIAL_ADMIN_PASSWORD ออกจาก .env ทันที');
+            }
+
             return Command::SUCCESS;
         } catch (\Exception $e) {
             $this->error('เกิดข้อผิดพลาดในการสร้างบัญชี');
@@ -108,5 +116,53 @@ class CreateSuperAdmin extends Command
 
             return Command::FAILURE;
         }
+    }
+
+    /**
+     * @return array{string, string, string, string}|null
+     */
+    private function resolveCredentials(): ?array
+    {
+        if (! $this->option('from-env')) {
+            return [
+                $this->ask('ชื่อที่แสดง'),
+                $this->ask('อีเมล'),
+                $this->secret('รหัสผ่าน'),
+                $this->secret('ยืนยันรหัสผ่าน'),
+            ];
+        }
+
+        $variables = [
+            'INITIAL_ADMIN_NAME',
+            'INITIAL_ADMIN_EMAIL',
+            'INITIAL_ADMIN_PASSWORD',
+        ];
+        $values = [];
+        $missing = [];
+
+        foreach ($variables as $variable) {
+            $value = Env::get($variable);
+
+            if (! is_string($value) || $value === '') {
+                $missing[] = $variable;
+
+                continue;
+            }
+
+            $values[$variable] = $value;
+        }
+
+        if ($missing !== []) {
+            $this->error('ไม่พบตัวแปร environment ที่จำเป็น: '.implode(', ', $missing));
+
+            return null;
+        }
+
+        return [
+            trim($values['INITIAL_ADMIN_NAME']),
+            trim($values['INITIAL_ADMIN_EMAIL']),
+            $values['INITIAL_ADMIN_PASSWORD'],
+            $values['INITIAL_ADMIN_PASSWORD'],
+        ];
     }
 }
