@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\SpreadsheetReaders\CsvStudentReader;
 use App\Services\SpreadsheetReaders\XlsxStudentReader;
 use App\Services\StudentImport\StudentImportRowValidator;
+use App\Support\UploadSize;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -30,8 +31,6 @@ class StudentImportService
     private const DISK = 'local';
 
     private const DIRECTORY = 'student-imports';
-
-    private const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024;
 
     private const ALLOWED_EXTENSIONS = ['xlsx', 'csv'];
 
@@ -618,8 +617,10 @@ class StudentImportService
             throw new InvalidArgumentException('ชนิดไฟล์ไม่ถูกต้อง กรุณาใช้ไฟล์ .xlsx หรือ .csv จากแม่แบบของระบบ');
         }
 
-        if ($file->getSize() > self::MAX_FILE_SIZE_BYTES) {
-            throw new InvalidArgumentException('ไฟล์ต้องมีขนาดไม่เกิน 10 MB');
+        if ((int) $file->getSize() > UploadSize::maxBytesFor(UploadSize::DOCUMENT)) {
+            $maxMegabytes = UploadSize::maxMegabytesFor(UploadSize::DOCUMENT);
+
+            throw new InvalidArgumentException("ไฟล์ต้องมีขนาดไม่เกิน {$maxMegabytes} MB");
         }
     }
 

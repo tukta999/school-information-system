@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Award;
+use App\Rules\MaxUploadSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -24,9 +25,9 @@ class StoreAwardAttachmentRequest extends FormRequest
         $award = $this->route('award');
         $isClosedYear = $award instanceof Award && $award->academicYear?->isClosed();
         $fileRules = match ($this->input('category')) {
-            'image' => ['mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'document' => ['mimes:jpg,jpeg,png,webp,pdf,doc,docx', 'max:10240'],
-            'video' => ['mimes:mp4', 'max:51200'],
+            'image' => ['mimes:jpg,jpeg,png,webp', MaxUploadSize::image()],
+            'document' => ['mimes:jpg,jpeg,png,webp,pdf,doc,docx', new MaxUploadSize],
+            'video' => ['mimes:mp4', MaxUploadSize::video()],
             default => [],
         };
 

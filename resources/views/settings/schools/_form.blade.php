@@ -126,7 +126,7 @@
                accept="image/jpeg,image/png,image/gif">
         <img id="logoNewPreview" src="" alt="ตัวอย่างโลโก้"
              class="d-none mt-2 rounded border" style="max-width:150px;max-height:150px;object-fit:contain;">
-        <div class="form-text">รองรับไฟล์ JPG, PNG, GIF ขนาดไม่เกิน 5 MB</div>
+        <div class="form-text">รองรับไฟล์ JPG, PNG, GIF ขนาดไม่เกิน {{ config('uploads.max_size_mb.image', 10) }} MB</div>
         @error('logo')
             <div class="invalid-feedback">{{ $message }}</div>
         @enderror

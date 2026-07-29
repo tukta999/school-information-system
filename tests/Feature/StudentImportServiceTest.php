@@ -113,12 +113,12 @@ class StudentImportServiceTest extends TestCase
         $this->service->uploadAndValidate($file, $year->id, $admin);
     }
 
-    public function test_upload_rejects_file_over_10mb(): void
+    public function test_upload_rejects_file_over_5mb(): void
     {
         $year = AcademicYear::factory()->valid()->open()->create();
         $admin = $this->admin();
 
-        $file = UploadedFile::fake()->create('big.csv', 10241, 'text/csv');
+        $file = UploadedFile::fake()->create('big.csv', 5121, 'text/csv');
 
         $this->expectException(\InvalidArgumentException::class);
 

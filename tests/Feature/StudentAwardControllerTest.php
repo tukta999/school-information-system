@@ -509,7 +509,7 @@ class StudentAwardControllerTest extends TestCase
         $this->assertEquals(10, $award->attachments()->where('category', 'certificate')->count());
     }
 
-    public function test_certificate_size_limit_is_10mb(): void
+    public function test_certificate_document_size_limit_is_5mb(): void
     {
         $staff = $this->staffUser();
         $year = AcademicYear::factory()->create();
@@ -524,14 +524,14 @@ class StudentAwardControllerTest extends TestCase
 
         $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
             'category' => 'certificate',
-            'file' => UploadedFile::fake()->create('big.pdf', 11264, 'application/pdf'), // 11MB
+            'file' => UploadedFile::fake()->create('big.pdf', 5121, 'application/pdf'), // 5.001 MB
         ]);
 
         $response->assertSessionHasErrors('file');
         $this->assertEquals(0, $award->attachments()->count());
     }
 
-    public function test_video_size_limit_is_50mb_for_student_awards(): void
+    public function test_video_size_limit_is_30mb_for_student_awards(): void
     {
         $staff = $this->staffUser();
         $year = AcademicYear::factory()->create();
@@ -544,17 +544,17 @@ class StudentAwardControllerTest extends TestCase
             'award_date' => now()->toDateString(),
         ], [$enrollment->id]);
 
-        // 51MB — rejected by StoreStudentAwardAttachmentRequest before FileUploadService
+        // 30.001 MB is rejected by StoreStudentAwardAttachmentRequest before FileUploadService.
         $response = $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
             'category' => 'video',
-            'file' => UploadedFile::fake()->create('big.mp4', 52224, 'video/mp4'),
+            'file' => UploadedFile::fake()->create('big.mp4', 30721, 'video/mp4'),
         ]);
 
         $response->assertSessionHasErrors('file');
         $this->assertEquals(0, $award->attachments()->count());
     }
 
-    public function test_video_under_50mb_is_accepted(): void
+    public function test_video_at_30mb_is_accepted(): void
     {
         $staff = $this->staffUser();
         $year = AcademicYear::factory()->create();
@@ -569,7 +569,7 @@ class StudentAwardControllerTest extends TestCase
 
         $this->actingAs($staff)->post(route('awards.students.attachments.store', $award), [
             'category' => 'video',
-            'file' => UploadedFile::fake()->create('clip.mp4', 40960, 'video/mp4'), // 40MB
+            'file' => UploadedFile::fake()->create('clip.mp4', 30720, 'video/mp4'), // 30 MB
         ])->assertRedirect();
 
         $this->assertEquals(1, $award->attachments()->where('category', 'video')->count());

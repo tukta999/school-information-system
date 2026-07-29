@@ -64,6 +64,7 @@
                         <label class="form-label" for="student_import_file">ไฟล์ .xlsx หรือ .csv</label>
                         <input type="file" id="student_import_file" name="file" accept=".xlsx,.csv"
                             class="form-control @error('file') is-invalid @enderror" required>
+                        <div class="form-text">รองรับไฟล์ .xlsx หรือ .csv ขนาดไม่เกิน {{ config('uploads.max_size_mb.document', 5) }} MB</div>
                         @error('file') <div class="invalid-feedback">{{ $message }}</div> @enderror
                     </div>
                 </div>

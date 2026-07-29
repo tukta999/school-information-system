@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Rules\MaxUploadSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -25,7 +26,7 @@ class UpdateSchoolRequest extends FormRequest
             'phone'        => ['nullable', 'string', 'max:50'],
             'email'        => ['nullable', 'email', 'max:255'],
             'website'      => ['nullable', 'url', 'max:255'],
-            'logo'         => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif', 'max:5120'],
+            'logo'         => ['nullable', 'file', 'mimes:jpg,jpeg,png,gif', MaxUploadSize::image()],
             'is_active'    => ['required', 'boolean'],
             'is_default'   => ['required', 'boolean'],
         ];

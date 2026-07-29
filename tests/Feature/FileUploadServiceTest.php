@@ -89,7 +89,7 @@ class FileUploadServiceTest extends TestCase
     public function test_can_upload_valid_mp4_video(): void
     {
         $project = Project::factory()->create();
-        $file = UploadedFile::fake()->create('video.mp4', 51200, 'video/mp4');
+        $file = UploadedFile::fake()->create('video.mp4', 30720, 'video/mp4');
 
         $attachment = $this->service->uploadFile($file, 'video', $project);
 
@@ -194,36 +194,36 @@ class FileUploadServiceTest extends TestCase
         $this->service->uploadFile($file2, 'video', $project);
     }
 
-    public function test_image_size_limit_is_5mb(): void
+    public function test_image_size_limit_is_10mb(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         $project = Project::factory()->create();
-        $file = UploadedFile::fake()->image('large.jpg')->size(6144); // 6 MB
+        $file = UploadedFile::fake()->image('large.jpg')->size(10241); // 10.001 MB
 
         $this->service->uploadFile($file, 'image', $project);
     }
 
-    public function test_pdf_size_limit_is_20mb(): void
+    public function test_pdf_size_limit_is_5mb(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         $project = Project::factory()->create();
-        $file = UploadedFile::fake()->create('large.pdf', 21504, 'application/pdf'); // 21 MB
+        $file = UploadedFile::fake()->create('large.pdf', 5121, 'application/pdf'); // 5.001 MB
 
         $this->service->uploadFile($file, 'document', $project);
     }
 
-    public function test_word_size_limit_is_10mb(): void
+    public function test_word_size_limit_is_5mb(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         $project = Project::factory()->create();
         $file = UploadedFile::fake()->create(
             'large.docx',
-            11264,
+            5121,
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        ); // 11 MB
+        ); // 5.001 MB
 
         $this->service->uploadFile($file, 'document', $project);
     }
@@ -238,12 +238,12 @@ class FileUploadServiceTest extends TestCase
         $this->service->uploadFile($file, 'document', $project);
     }
 
-    public function test_video_size_limit_is_100mb(): void
+    public function test_video_size_limit_is_30mb(): void
     {
         $this->expectException(\InvalidArgumentException::class);
 
         $project = Project::factory()->create();
-        $file = UploadedFile::fake()->create('large.mp4', 102401, 'video/mp4'); // 100.001 MB
+        $file = UploadedFile::fake()->create('large.mp4', 30721, 'video/mp4'); // 30.001 MB
 
         $this->service->uploadFile($file, 'video', $project);
     }

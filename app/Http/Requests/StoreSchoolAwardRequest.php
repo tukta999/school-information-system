@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\AcademicYear;
 use App\Models\Award;
+use App\Rules\MaxUploadSize;
 use App\Services\SchoolContextService;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -79,15 +80,15 @@ class StoreSchoolAwardRequest extends FormRequest
             ],
             'personnel.*.duty_role' => ['nullable', 'string', 'max:255'],
             'photos' => ['nullable', 'array', 'max:'.$photoRemaining],
-            'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', MaxUploadSize::image()],
             'documents' => ['nullable', 'array', 'max:'.$documentRemaining],
-            'documents.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx', 'max:10240'],
+            'documents.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx', new MaxUploadSize],
             'video' => [
                 Rule::prohibitedIf($videoRemaining === 0),
                 'nullable',
                 'file',
                 'mimes:mp4',
-                'max:51200',
+                MaxUploadSize::video(),
             ],
             'removed_attachment_ids' => $award instanceof Award
                 ? ['nullable', 'array', 'max:16']

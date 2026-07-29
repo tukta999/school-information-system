@@ -81,7 +81,7 @@
                        accept="image/jpeg,image/png,image/webp"
                        data-profile-photo-input>
                 @error('profile_photo') <div class="invalid-feedback">{{ $message }}</div> @enderror
-                <div class="form-text">JPG, PNG หรือ WebP ขนาดไม่เกิน 5 MB · สัดส่วนแนะนำ 4:5</div>
+                <div class="form-text">JPG, PNG หรือ WebP ขนาดไม่เกิน {{ config('uploads.max_size_mb.image', 10) }} MB · สัดส่วนแนะนำ 4:5</div>
                 <div class="d-flex flex-wrap gap-2 mt-2">
                     <button type="button" class="btn btn-sm btn-outline-primary d-none"
                             data-edit-profile-photo>

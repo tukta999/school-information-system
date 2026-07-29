@@ -7,6 +7,7 @@ use App\Models\EmploymentType;
 use App\Models\OrganizationalUnit;
 use App\Models\Personnel;
 use App\Models\Position;
+use App\Rules\MaxUploadSize;
 use App\Rules\ValidThaiCitizenId;
 use App\Services\SchoolContextService;
 use Carbon\CarbonImmutable;
@@ -111,7 +112,7 @@ class StorePersonnelRequest extends FormRequest
                 'nullable',
                 'image',
                 'mimes:jpg,jpeg,png,webp',
-                'max:5120',
+                MaxUploadSize::image(),
                 'dimensions:max_width=4000,max_height=4000',
             ],
         ];
@@ -171,7 +172,6 @@ class StorePersonnelRequest extends FormRequest
         return [
             'citizen_id.regex' => 'เลขประจำตัวประชาชนต้องเป็นตัวเลข 13 หลักเท่านั้น',
             'staff_code.regex' => 'รหัสบุคลากรใช้ได้เฉพาะตัวอักษร ตัวเลข จุด ขีดกลาง และขีดล่าง โดยห้ามมีช่องว่าง',
-            'profile_photo.max' => 'รูปประจำตัวต้องมีขนาดไม่เกิน 5 MB',
             'profile_photo.dimensions' => 'รูปประจำตัวต้องมีขนาดไม่เกิน 4000 × 4000 พิกเซล',
         ];
     }

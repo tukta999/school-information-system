@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\AcademicYear;
 use App\Models\Award;
 use App\Models\StudentEnrollment;
+use App\Rules\MaxUploadSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -40,10 +41,10 @@ class StoreStudentAwardRequest extends FormRequest
             'personnel.*.personnel_id' => ['required', 'integer', 'distinct', 'exists:personnel,id'],
             'personnel.*.duty_role' => ['nullable', 'string', 'max:255'],
             'photos' => ['nullable', 'array', 'max:10'],
-            'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'photos.*' => ['file', 'mimes:jpg,jpeg,png,webp', MaxUploadSize::image()],
             'certificates' => ['nullable', 'array', 'max:10'],
-            'certificates.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx', 'max:10240'],
-            'video' => ['nullable', 'file', 'mimes:mp4', 'max:51200'],
+            'certificates.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx', new MaxUploadSize],
+            'video' => ['nullable', 'file', 'mimes:mp4', MaxUploadSize::video()],
             'reason' => ['nullable', 'string', 'max:1000'],
         ];
     }

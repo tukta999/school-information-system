@@ -4,6 +4,7 @@ namespace App\Http\Requests;
 
 use App\Models\AcademicYear;
 use App\Models\StudentImportBatch;
+use App\Rules\MaxUploadSize;
 use App\Services\AcademicCalendarService;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -35,7 +36,7 @@ class StudentImportUploadRequest extends FormRequest
                     ->where('year_be', '<=', AcademicYear::maxValidYearBe())),
             ],
             'import_mode' => ['required', Rule::in(StudentImportBatch::ALLOWED_IMPORT_MODES)],
-            'file' => ['required', 'file', 'mimes:xlsx,csv', 'max:10240'],
+            'file' => ['required', 'file', 'mimes:xlsx,csv', MaxUploadSize::document()],
         ];
     }
 
@@ -70,7 +71,6 @@ class StudentImportUploadRequest extends FormRequest
             'file.required' => 'กรุณาเลือกไฟล์นักเรียน',
             'file.file' => 'ไฟล์ที่อัปโหลดไม่ถูกต้อง',
             'file.mimes' => 'รองรับเฉพาะไฟล์ .xlsx และ .csv',
-            'file.max' => 'ไฟล์ต้องมีขนาดไม่เกิน 10 MB',
         ];
     }
 }

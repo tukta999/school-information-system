@@ -97,12 +97,12 @@ class StudentImportControllerTest extends TestCase
         $this->assertSame(StudentImportBatch::MODE_UPSERT, $batch->import_mode);
     }
 
-    public function test_upload_rejects_file_over_10mb(): void
+    public function test_upload_rejects_file_over_5mb(): void
     {
         $admin = $this->userWithRole('admin');
         $year = AcademicYear::factory()->valid()->open()->create();
 
-        $file = UploadedFile::fake()->create('big.csv', 11000, 'text/csv');
+        $file = UploadedFile::fake()->create('big.csv', 5121, 'text/csv');
 
         $response = $this->actingAs($admin)->post(route('students.import.store'), [
             'academic_year_id' => $year->id,

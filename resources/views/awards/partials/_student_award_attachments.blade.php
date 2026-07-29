@@ -5,6 +5,9 @@
     $photoMax = (int) config('uploads.max_count.image', 10);
     $certificateMax = (int) config('uploads.max_count.certificate', 10);
     $videoMax = (int) config('uploads.max_count.video', 1);
+    $imageMaxMb = (int) config('uploads.max_size_mb.image', 10);
+    $documentMaxMb = (int) config('uploads.max_size_mb.document', 5);
+    $videoMaxMb = (int) config('uploads.max_size_mb.video', 30);
     $isClosedYear = $award->academicYear?->isClosed() ?? false;
     $canOverrideClosedYear = auth()->user()?->can('academic-years.attachments.override') ?? false;
     $canModifyAttachments = $canManage && (! $isClosedYear || $canOverrideClosedYear);
@@ -110,7 +113,7 @@
                             <i class="bi bi-upload me-1" aria-hidden="true"></i>อัปโหลดทั้งหมด
                         </button>
                         <span id="photoUploadStatus" class="text-muted small"></span>
-                        <span class="text-muted small">เพิ่มได้อีก {{ $photoMax - $photos->count() }} ภาพ</span>
+                        <span class="text-muted small">ไม่เกิน {{ $imageMaxMb }} MB ต่อภาพ · เพิ่มได้อีก {{ $photoMax - $photos->count() }} ภาพ</span>
                     </div>
                 </div>
             @elseif ($canModifyAttachments)
@@ -219,7 +222,9 @@
                         </button>
                     </div>
                 </form>
-                <div class="text-muted small mt-2">เพิ่มได้อีก {{ $certificateMax - $certificates->count() }} ไฟล์</div>
+                <div class="text-muted small mt-2">
+                    ไฟล์ภาพไม่เกิน {{ $imageMaxMb }} MB · PDF, DOC หรือ DOCX ไม่เกิน {{ $documentMaxMb }} MB · เพิ่มได้อีก {{ $certificateMax - $certificates->count() }} ไฟล์
+                </div>
             @elseif ($canModifyAttachments)
                 <p class="text-muted small mb-0">ครบ {{ $certificateMax }} ไฟล์แล้ว ลบไฟล์เดิมก่อนจึงจะเพิ่มได้</p>
             @endif
@@ -321,6 +326,7 @@
                         </button>
                     </div>
                 </form>
+                <div class="text-muted small mt-2">MP4 ไม่เกิน {{ $videoMaxMb }} MB</div>
             @elseif ($canModifyAttachments)
                 <p class="text-muted small mb-0">มีวิดีโอแล้ว 1 ไฟล์ ลบก่อนจึงจะเพิ่มได้</p>
             @endif

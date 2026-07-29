@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use App\Models\Award;
+use App\Rules\MaxUploadSize;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
@@ -31,9 +32,9 @@ class StoreStudentAwardAttachmentRequest extends FormRequest
         $award = $this->route('award');
         $isClosedYear = $award instanceof Award && $award->academicYear?->isClosed();
         $fileRules = match ($this->input('category')) {
-            'image' => ['mimes:jpg,jpeg,png,webp', 'max:5120'],
-            'certificate' => ['mimes:jpg,jpeg,png,webp,pdf,doc,docx', 'max:10240'],
-            'video' => ['mimes:mp4', 'max:51200'],
+            'image' => ['mimes:jpg,jpeg,png,webp', MaxUploadSize::image()],
+            'certificate' => ['mimes:jpg,jpeg,png,webp,pdf,doc,docx', new MaxUploadSize],
+            'video' => ['mimes:mp4', MaxUploadSize::video()],
             default => [],
         };
 
@@ -71,7 +72,6 @@ class StoreStudentAwardAttachmentRequest extends FormRequest
     {
         return [
             'file.mimes' => 'ชนิดไฟล์ไม่ถูกต้อง กรุณาเลือกไฟล์ตามรูปแบบที่กำหนด',
-            'file.max' => 'ไฟล์มีขนาดใหญ่เกินกว่าที่กำหนด',
             'reason.required' => 'กรุณาระบุเหตุผลในการเพิ่มไฟล์แนบของปีการศึกษาที่ปิดแล้ว',
             'reason.max' => 'เหตุผลต้องมีความยาวไม่เกิน 1,000 ตัวอักษร',
         ];

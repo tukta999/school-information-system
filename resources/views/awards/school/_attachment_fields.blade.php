@@ -16,6 +16,9 @@
     $photoMax = (int) config('uploads.max_count.image', 10);
     $documentMax = (int) config('uploads.max_count.document', 5);
     $videoMax = (int) config('uploads.max_count.video', 1);
+    $imageMaxMb = (int) config('uploads.max_size_mb.image', 10);
+    $documentMaxMb = (int) config('uploads.max_size_mb.document', 5);
+    $videoMaxMb = (int) config('uploads.max_size_mb.video', 30);
 
     $photoPendingCount = $existingPhotos->whereIn('id', $removedAttachmentIds)->count();
     $documentPendingCount = $existingDocuments->whereIn('id', $removedAttachmentIds)->count();
@@ -136,7 +139,7 @@
                            data-max="{{ $photoCapacity }}"
                            @disabled($photoCapacity === 0)>
                 </label>
-                <span class="form-text mt-0">JPG, PNG, WEBP · ไม่เกิน 5 MB ต่อภาพ</span>
+                <span class="form-text mt-0">JPG, PNG, WEBP · ไม่เกิน {{ $imageMaxMb }} MB ต่อภาพ</span>
             </div>
             <div class="small text-danger d-none mt-2" data-attachment-capacity-error>
                 นำไฟล์ใหม่ออกจากคิวก่อนยกเลิกการลบไฟล์เดิม
@@ -220,7 +223,7 @@
                            data-max="{{ $documentCapacity }}"
                            @disabled($documentCapacity === 0)>
                 </label>
-                <span class="form-text mt-0">JPG, PNG, WEBP, PDF, DOC, DOCX · ไม่เกิน 10 MB ต่อไฟล์</span>
+                <span class="form-text mt-0">JPG, PNG, WEBP ไม่เกิน {{ $imageMaxMb }} MB · PDF, DOC, DOCX ไม่เกิน {{ $documentMaxMb }} MB</span>
             </div>
             <div class="small text-danger d-none mt-2" data-attachment-capacity-error>
                 นำไฟล์ใหม่ออกจากคิวก่อนยกเลิกการลบไฟล์เดิม
@@ -296,7 +299,7 @@
                            data-max="{{ $videoCapacity }}"
                            @disabled($videoCapacity === 0)>
                 </label>
-                <span class="form-text mt-0">MP4 · ไม่เกิน 50 MB</span>
+                <span class="form-text mt-0">MP4 · ไม่เกิน {{ $videoMaxMb }} MB</span>
             </div>
             <div class="small text-danger d-none mt-2" data-attachment-capacity-error>
                 นำไฟล์ใหม่ออกจากคิวก่อนยกเลิกการลบไฟล์เดิม

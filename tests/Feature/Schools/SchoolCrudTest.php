@@ -286,7 +286,7 @@ class SchoolCrudTest extends TestCase
                 'name_th'    => 'โรงเรียนทดสอบ',
                 'is_active'  => '1',
                 'is_default' => '0',
-                'logo'       => UploadedFile::fake()->image('logo.png')->size(6000),
+                'logo'       => UploadedFile::fake()->image('logo.png')->size(10241),
             ])
             ->assertSessionHasErrors('logo');
     }

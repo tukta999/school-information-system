@@ -9,6 +9,9 @@
     $photoRemain = $photoMax - $existingPhotos->count();
     $docRemain = $maxDocs - $existingDocs->count();
     $videoRemain = $videoMax - $existingVideos->count();
+    $imageMaxMb = (int) config('uploads.max_size_mb.image', 10);
+    $documentMaxMb = (int) config('uploads.max_size_mb.document', 5);
+    $videoMaxMb = (int) config('uploads.max_size_mb.video', 30);
     $showClosedYearReason ??= false;
     $selectedYearId = old('academic_year_id', $award?->academic_year_id ?? optional($currentYear ?? null)->id);
     $selectedYear = $award?->academicYear ?? collect($academicYears ?? [])->firstWhere('id', (int) $selectedYearId);
@@ -52,7 +55,7 @@
                     </span>
                     <div>
                         <h3 id="studentAwardPhotoHeading" class="h6 fw-semibold mb-0">ภาพถ่าย</h3>
-                        <span class="text-muted small">JPG, PNG หรือ WebP ไม่เกิน 5 MB ต่อภาพ</span>
+                        <span class="text-muted small">JPG, PNG หรือ WebP ไม่เกิน {{ $imageMaxMb }} MB ต่อภาพ</span>
                     </div>
                 </div>
                 <span class="badge text-bg-light border">{{ $existingPhotos->count() }} / {{ $photoMax }}</span>
@@ -124,7 +127,7 @@
                     </span>
                     <div>
                         <h3 id="studentAwardDocumentHeading" class="h6 fw-semibold mb-0">{{ $docLabel }}</h3>
-                        <span class="text-muted small">ไฟล์ภาพ PDF หรือเอกสาร ไม่เกิน 10 MB ต่อไฟล์</span>
+                        <span class="text-muted small">ไฟล์ภาพไม่เกิน {{ $imageMaxMb }} MB · PDF, DOC หรือ DOCX ไม่เกิน {{ $documentMaxMb }} MB</span>
                     </div>
                 </div>
                 <span class="badge text-bg-light border">{{ $existingDocs->count() }} / {{ $maxDocs }}</span>
@@ -208,7 +211,7 @@
                     </span>
                     <div>
                         <h3 id="studentAwardVideoHeading" class="h6 fw-semibold mb-0">วิดีโอ</h3>
-                        <span class="text-muted small">MP4 ไม่เกิน 50 MB</span>
+                        <span class="text-muted small">MP4 ไม่เกิน {{ $videoMaxMb }} MB</span>
                     </div>
                 </div>
                 <span class="badge text-bg-light border">{{ $existingVideos->count() }} / {{ $videoMax }}</span>

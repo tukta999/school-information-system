@@ -9,6 +9,7 @@ use App\Models\Award;
 use App\Models\File;
 use App\Models\OfficialOrder;
 use App\Models\Project;
+use App\Support\UploadSize;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -82,27 +83,19 @@ class FileUploadService
             throw new InvalidArgumentException("MIME type '{$mimeType}' is not allowed for category '{$category}'.");
         }
 
-        $this->validateFileSize($file, $category, $extension);
+        $this->validateFileSize($file, $category);
     }
 
-    private function validateFileSize(UploadedFile $file, string $category, string $extension): void
+    private function validateFileSize(UploadedFile $file, string $category): void
     {
-        $fileSizeMb = $file->getSize() / 1024 / 1024;
-
-        $maxSize = match ($category) {
-            'image' => config('uploads.max_size_mb.image'),
-            'document' => match ($extension) {
-                'jpg', 'jpeg', 'png', 'webp' => config('uploads.max_size_mb.document_image'),
-                'pdf' => config('uploads.max_size_mb.pdf'),
-                'doc', 'docx' => config('uploads.max_size_mb.word'),
-                default => 0,
-            },
-            'certificate' => config('uploads.max_size_mb.certificate'),
-            'video' => config('uploads.max_size_mb.video'),
-            default => 0,
+        $type = match ($category) {
+            'image' => UploadSize::IMAGE,
+            'video' => UploadSize::VIDEO,
+            'document', 'certificate' => UploadSize::detectType($file),
         };
+        $maxSize = UploadSize::maxMegabytesFor($type);
 
-        if ($fileSizeMb > $maxSize) {
+        if ((int) $file->getSize() > UploadSize::maxBytesFor($type)) {
             throw new InvalidArgumentException("File size exceeds the maximum allowed size of {$maxSize} MB.");
         }
     }

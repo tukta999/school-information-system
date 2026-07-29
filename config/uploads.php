@@ -71,12 +71,9 @@ return [
     */
 
     'max_size_mb' => [
-        'image' => 5,
-        'document_image' => 10,
-        'pdf' => 20,
-        'word' => 10,
-        'certificate' => 10,
-        'video' => 100,
+        'image' => 10,
+        'document' => 5,
+        'video' => 30,
     ],
 
     /*

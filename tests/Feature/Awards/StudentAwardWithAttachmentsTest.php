@@ -196,7 +196,7 @@ class StudentAwardWithAttachmentsTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
-    // ปฏิเสธรูปภาพที่ใหญ่เกิน 5 MB
+    // ปฏิเสธรูปภาพที่ใหญ่เกิน 10 MB
     // -----------------------------------------------------------------------
     public function test_store_rejects_photo_exceeding_size_limit(): void
     {
@@ -205,7 +205,7 @@ class StudentAwardWithAttachmentsTest extends TestCase
         $enrollment = $this->enrollment($year);
 
         $payload = $this->basePayload($year, $enrollment) + [
-            'photos' => [UploadedFile::fake()->image('big.jpg')->size(6000)],
+            'photos' => [UploadedFile::fake()->image('big.jpg')->size(10241)],
         ];
 
         $this->actingAs($staff)
@@ -216,7 +216,7 @@ class StudentAwardWithAttachmentsTest extends TestCase
     }
 
     // -----------------------------------------------------------------------
-    // ปฏิเสธวิดีโอที่ใหญ่เกิน 50 MB
+    // ปฏิเสธวิดีโอที่ใหญ่เกิน 30 MB
     // -----------------------------------------------------------------------
     public function test_store_rejects_video_exceeding_size_limit(): void
     {
@@ -225,7 +225,7 @@ class StudentAwardWithAttachmentsTest extends TestCase
         $enrollment = $this->enrollment($year);
 
         $payload = $this->basePayload($year, $enrollment) + [
-            'video' => UploadedFile::fake()->create('big.mp4', 52000, 'video/mp4'),
+            'video' => UploadedFile::fake()->create('big.mp4', 30721, 'video/mp4'),
         ];
 
         $this->actingAs($staff)
