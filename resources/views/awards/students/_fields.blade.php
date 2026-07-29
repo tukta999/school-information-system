@@ -46,6 +46,7 @@
                         @if ($award) disabled @endif>
                     @foreach ($academicYears as $year)
                         <option value="{{ $year->id }}"
+                                data-is-closed="{{ $year->isClosed() ? 'true' : 'false' }}"
                                 @selected(old('academic_year_id', $award?->academic_year_id ?? optional($currentYear ?? null)->id) == $year->id)>
                             พ.ศ. {{ $year->year_be }}{{ $year->isClosed() ? ' (ปิดแล้ว)' : '' }}
                         </option>

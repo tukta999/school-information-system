@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\DestroyStudentAwardAttachmentRequest;
 use App\Http\Requests\StoreStudentAwardAttachmentRequest;
 use App\Http\Requests\StoreStudentAwardRequest;
 use App\Http\Requests\StudentAwardFilterRequest;
@@ -18,6 +19,8 @@ use App\Services\FileUploadService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class StudentAwardController extends Controller
 {
@@ -264,27 +267,43 @@ class StudentAwardController extends Controller
         abort_unless($award->isStudentType(), 404);
         $this->authorizeOwnerOrManageAll($request, $award, 'awards.students.manage-own', 'awards.students.manage-all');
 
-        $this->fileUploadService->uploadFile(
-            $request->file('file'),
-            $request->input('category'),
-            $award,
-            $request->input('title'),
-            false,
-            false,
-            0,
-            $request->input('reason'),
-        );
+        try {
+            $this->fileUploadService->uploadFile(
+                $request->file('file'),
+                $request->input('category'),
+                $award,
+                $request->input('title'),
+                false,
+                false,
+                0,
+                $request->input('reason'),
+            );
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages([
+                'file' => 'ไม่สามารถอัปโหลดไฟล์ได้ เนื่องจากจำนวนหรือคุณสมบัติของไฟล์ไม่เป็นไปตามข้อกำหนด',
+            ]);
+        }
+
+        if ($request->expectsJson()) {
+            return response()->json(['message' => 'อัปโหลดไฟล์แนบสำเร็จ'], 201);
+        }
 
         return redirect()->route('awards.students.show', $award)->with('success', 'อัปโหลดไฟล์แนบสำเร็จ');
     }
 
-    public function destroyAttachment(Request $request, Award $award, Attachment $attachment)
+    public function destroyAttachment(DestroyStudentAwardAttachmentRequest $request, Award $award, Attachment $attachment)
     {
         abort_unless($award->isStudentType(), 404);
         abort_unless($attachment->attachable_type === Award::class && $attachment->attachable_id === $award->id, 404);
         $this->authorizeOwnerOrManageAll($request, $award, 'awards.students.manage-own', 'awards.students.manage-all');
 
-        $this->fileUploadService->deleteAttachment($attachment, $request->input('reason'));
+        try {
+            $this->fileUploadService->deleteAttachment($attachment, $request->input('reason'));
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages([
+                'reason' => 'ไม่สามารถลบไฟล์แนบได้ โปรดระบุเหตุผลและตรวจสอบสิทธิ์ของปีการศึกษา',
+            ]);
+        }
 
         return redirect()->route('awards.students.show', $award)->with('success', 'ลบไฟล์แนบสำเร็จ');
     }
@@ -301,16 +320,27 @@ class StudentAwardController extends Controller
 
     private function processStudentAwardFiles(StoreStudentAwardRequest $request, Award $award): void
     {
-        foreach ($request->file('photos', []) as $i => $file) {
-            $this->fileUploadService->uploadFile($file, 'image', $award, sortOrder: $i);
-        }
+        $field = 'photos';
+        $reason = $request->input('reason');
 
-        foreach ($request->file('certificates', []) as $i => $file) {
-            $this->fileUploadService->uploadFile($file, 'certificate', $award, sortOrder: $i);
-        }
+        try {
+            foreach ($request->file('photos', []) as $i => $file) {
+                $this->fileUploadService->uploadFile($file, 'image', $award, sortOrder: $i, reason: $reason);
+            }
 
-        if ($request->hasFile('video')) {
-            $this->fileUploadService->uploadFile($request->file('video'), 'video', $award);
+            $field = 'certificates';
+            foreach ($request->file('certificates', []) as $i => $file) {
+                $this->fileUploadService->uploadFile($file, 'certificate', $award, sortOrder: $i, reason: $reason);
+            }
+
+            $field = 'video';
+            if ($request->hasFile('video')) {
+                $this->fileUploadService->uploadFile($request->file('video'), 'video', $award, reason: $reason);
+            }
+        } catch (InvalidArgumentException) {
+            throw ValidationException::withMessages([
+                $field => 'ไม่สามารถเพิ่มไฟล์ได้ เนื่องจากจำนวนหรือคุณสมบัติของไฟล์ไม่เป็นไปตามข้อกำหนด',
+            ]);
         }
     }
 

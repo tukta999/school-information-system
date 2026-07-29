@@ -9,6 +9,10 @@ function initStudentPhotoUpload() {
     const queueEl    = document.getElementById('photoPreviewQueue');
     const uploadBtn  = document.getElementById('photoUploadBtn');
     const statusEl   = document.getElementById('photoUploadStatus');
+    const reasonRequired = root.dataset.reasonRequired === 'true';
+    const reasonInput = root.dataset.reasonInput
+        ? document.getElementById(root.dataset.reasonInput)
+        : null;
 
     // queue: array of { file, previewUrl, id }
     let queue = [];
@@ -80,10 +84,21 @@ function initStudentPhotoUpload() {
     }
 
     uploadBtn.addEventListener('click', async () => {
+        const reason = reasonInput?.value.trim() || '';
+
+        if (reasonRequired && reason === '') {
+            reasonInput?.classList.add('is-invalid');
+            reasonInput?.focus();
+            statusEl.textContent = 'กรุณาระบุเหตุผลในการเพิ่มภาพของปีการศึกษาที่ปิดแล้ว';
+            return;
+        }
+
+        reasonInput?.classList.remove('is-invalid');
         uploadBtn.disabled = true;
         statusEl.textContent = '';
         let uploaded = 0;
         let failed   = 0;
+        let firstError = '';
 
         for (const item of [...queue]) {
             const progressEl = queueEl.querySelector(`.upload-progress-${item.id}`);
@@ -93,20 +108,31 @@ function initStudentPhotoUpload() {
             form.append('_token', csrf);
             form.append('category', 'image');
             form.append('file', item.file, item.file.name);
+            if (reason !== '') form.append('reason', reason);
 
             try {
-                const resp = await fetch(storeUrl, { method: 'POST', body: form });
-                if (resp.ok || resp.redirected) {
+                const resp = await fetch(storeUrl, {
+                    method: 'POST',
+                    body: form,
+                    headers: {
+                        Accept: 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                    },
+                });
+
+                if (resp.ok && !resp.redirected) {
                     URL.revokeObjectURL(item.previewUrl);
                     queue = queue.filter(q => q.id !== item.id);
                     uploaded++;
                     if (progressEl) progressEl.textContent = 'สำเร็จ';
                 } else {
                     failed++;
+                    firstError ||= await getUploadErrorMessage(resp);
                     if (progressEl) progressEl.textContent = 'ล้มเหลว';
                 }
             } catch {
                 failed++;
+                firstError ||= 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ กรุณาลองใหม่';
                 if (progressEl) progressEl.textContent = 'ล้มเหลว';
             }
         }
@@ -118,9 +144,52 @@ function initStudentPhotoUpload() {
             // reload page to show saved photos
             window.location.reload();
         } else if (failed > 0) {
-            statusEl.textContent = `อัปโหลดสำเร็จ ${uploaded} ภาพ ล้มเหลว ${failed} ภาพ`;
+            const summary = `อัปโหลดสำเร็จ ${uploaded} ภาพ ล้มเหลว ${failed} ภาพ`;
+            statusEl.textContent = firstError ? `${firstError} (${summary})` : summary;
         }
     });
 }
 
-document.addEventListener('DOMContentLoaded', initStudentPhotoUpload);
+async function getUploadErrorMessage(response) {
+    if (response.redirected) {
+        return 'เซสชันหมดอายุหรือไม่มีสิทธิ์ กรุณาโหลดหน้าใหม่แล้วลองอีกครั้ง';
+    }
+
+    if (response.status === 413) {
+        return 'ไฟล์มีขนาดใหญ่เกินกว่าที่เซิร์ฟเวอร์รองรับ';
+    }
+
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+        try {
+            const payload = await response.json();
+            const validationMessages = Object.values(payload.errors || {}).flat();
+
+            return validationMessages[0] || payload.message || 'ไม่สามารถอัปโหลดไฟล์ได้';
+        } catch {
+            return 'ไม่สามารถอ่านผลการอัปโหลดจากเซิร์ฟเวอร์ได้';
+        }
+    }
+
+    return 'ไม่สามารถอัปโหลดไฟล์ได้ กรุณาตรวจสอบไฟล์และลองอีกครั้ง';
+}
+
+function initStudentAwardClosedYearReason() {
+    const yearSelect = document.getElementById('academicYearSelect');
+    const reasonWrap = document.getElementById('closedYearAttachmentReason');
+
+    if (!yearSelect || !reasonWrap) return;
+
+    const syncReasonVisibility = () => {
+        const selectedOption = yearSelect.options[yearSelect.selectedIndex];
+        reasonWrap.classList.toggle('d-none', selectedOption?.dataset.isClosed !== 'true');
+    };
+
+    yearSelect.addEventListener('change', syncReasonVisibility);
+    syncReasonVisibility();
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initStudentPhotoUpload();
+    initStudentAwardClosedYearReason();
+});

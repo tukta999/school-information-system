@@ -58,6 +58,7 @@
             'downloadRouteName' => 'awards.students.attachments.download',
             'destroyRouteName' => 'awards.students.attachments.destroy',
             'canManage' => true,
+            'showClosedYearReason' => true,
         ])
 
         <div class="student-award-form-actions">

@@ -273,10 +273,10 @@ class StudentAwardWithAttachmentsTest extends TestCase
             'photos' => [UploadedFile::fake()->image('photo.jpg', 50, 50)->size(50)],
         ];
 
-        // ต้องโยน exception (500) เพราะ transaction rollback ด้วย
+        // ต้องแสดง validation error และ rollback transaction
         $this->actingAs($staff)
             ->post(route('awards.students.store'), $payload)
-            ->assertStatus(500);
+            ->assertSessionHasErrors('photos');
 
         // ต้องไม่มี Award หรือ Attachment ค้างในฐานข้อมูล
         $this->assertDatabaseCount('awards', 0);

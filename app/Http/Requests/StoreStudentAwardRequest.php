@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\AcademicYear;
 use App\Models\Award;
 use App\Models\StudentEnrollment;
 use Illuminate\Foundation\Http\FormRequest;
@@ -43,6 +44,7 @@ class StoreStudentAwardRequest extends FormRequest
             'certificates' => ['nullable', 'array', 'max:10'],
             'certificates.*' => ['file', 'mimes:jpg,jpeg,png,webp,pdf,doc,docx', 'max:10240'],
             'video' => ['nullable', 'file', 'mimes:mp4', 'max:51200'],
+            'reason' => ['nullable', 'string', 'max:1000'],
         ];
     }
 
@@ -67,5 +69,34 @@ class StoreStudentAwardRequest extends FormRequest
                 $validator->errors()->add('student_enrollment_ids', 'นักเรียนที่เลือกต้องอยู่ในปีการศึกษาเดียวกับรางวัล');
             }
         });
+
+        $validator->after(function (Validator $validator) {
+            if ($validator->errors()->has('academic_year_id')) {
+                return;
+            }
+
+            $year = AcademicYear::find($this->integer('academic_year_id'));
+
+            if ($year?->isClosed() && $this->hasAttachmentChanges() && blank($this->input('reason'))) {
+                $validator->errors()->add(
+                    'reason',
+                    'กรุณาระบุเหตุผลในการเพิ่มไฟล์แนบของปีการศึกษาที่ปิดแล้ว',
+                );
+            }
+        });
+    }
+
+    public function messages(): array
+    {
+        return [
+            'reason.max' => 'เหตุผลต้องมีความยาวไม่เกิน 1,000 ตัวอักษร',
+        ];
+    }
+
+    private function hasAttachmentChanges(): bool
+    {
+        return $this->hasFile('photos')
+            || $this->hasFile('certificates')
+            || $this->hasFile('video');
     }
 }

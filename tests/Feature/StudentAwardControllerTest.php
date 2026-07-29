@@ -244,6 +244,30 @@ class StudentAwardControllerTest extends TestCase
             ->assertOk();
     }
 
+    public function test_photo_ajax_upload_returns_json_success(): void
+    {
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $enrollment = $this->enrollmentInYear($year);
+        $award = app(AwardService::class)->createStudentAward($staff, [
+            'academic_year_id' => $year->id,
+            'title' => 'รางวัลวิทยาศาสตร์',
+            'award_level' => 'school',
+            'award_date' => now()->toDateString(),
+        ], [$enrollment->id]);
+
+        $this->actingAs($staff)
+            ->withHeader('Accept', 'application/json')
+            ->post(route('awards.students.attachments.store', $award), [
+                'category' => 'image',
+                'file' => UploadedFile::fake()->image('photo.jpg'),
+            ])
+            ->assertCreated()
+            ->assertJsonPath('message', 'อัปโหลดไฟล์แนบสำเร็จ');
+
+        $this->assertEquals(1, $award->attachments()->where('category', 'image')->count());
+    }
+
     public function test_uploading_eleventh_image_is_rejected(): void
     {
         $staff = $this->staffUser();
@@ -271,7 +295,7 @@ class StudentAwardControllerTest extends TestCase
             'file' => UploadedFile::fake()->image('photo11.jpg'),
         ]);
 
-        $response->assertStatus(500);
+        $response->assertSessionHasErrors('file');
         $this->assertEquals(10, $award->attachments()->where('category', 'image')->count());
     }
 
@@ -300,7 +324,7 @@ class StudentAwardControllerTest extends TestCase
             'file' => UploadedFile::fake()->create('clip2.mp4', 10240, 'video/mp4'),
         ]);
 
-        $response->assertStatus(500);
+        $response->assertSessionHasErrors('file');
         $this->assertEquals(1, $award->attachments()->where('category', 'video')->count());
     }
 
@@ -382,7 +406,7 @@ class StudentAwardControllerTest extends TestCase
             'file' => UploadedFile::fake()->create('malware.exe', 100, 'application/octet-stream'),
         ]);
 
-        $response->assertStatus(500);
+        $response->assertSessionHasErrors('file');
         $this->assertEquals(0, $award->attachments()->count());
     }
 
@@ -481,7 +505,7 @@ class StudentAwardControllerTest extends TestCase
             'file' => UploadedFile::fake()->create('cert11.pdf', 1024, 'application/pdf'),
         ]);
 
-        $response->assertStatus(500);
+        $response->assertSessionHasErrors('file');
         $this->assertEquals(10, $award->attachments()->where('category', 'certificate')->count());
     }
 
@@ -503,7 +527,7 @@ class StudentAwardControllerTest extends TestCase
             'file' => UploadedFile::fake()->create('big.pdf', 11264, 'application/pdf'), // 11MB
         ]);
 
-        $response->assertStatus(500);
+        $response->assertSessionHasErrors('file');
         $this->assertEquals(0, $award->attachments()->count());
     }
 
@@ -569,7 +593,29 @@ class StudentAwardControllerTest extends TestCase
             'file' => UploadedFile::fake()->create('fake.pdf', 1024, 'application/x-php'),
         ]);
 
-        $response->assertStatus(500);
+        $response->assertSessionHasErrors('file');
+        $this->assertEquals(0, $award->attachments()->count());
+    }
+
+    public function test_closed_year_attachment_upload_requires_reason_for_admin(): void
+    {
+        $admin = $this->adminUser();
+        $year = AcademicYear::factory()->create(['status' => 'closed', 'closed_at' => now()]);
+
+        $award = Award::factory()->student()->create([
+            'academic_year_id' => $year->id,
+            'created_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)
+            ->withHeader('Accept', 'application/json')
+            ->post(route('awards.students.attachments.store', $award), [
+                'category' => 'image',
+                'file' => UploadedFile::fake()->image('photo.jpg'),
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('reason');
+
         $this->assertEquals(0, $award->attachments()->count());
     }
 
@@ -644,7 +690,7 @@ class StudentAwardControllerTest extends TestCase
             'file' => UploadedFile::fake()->image('photo.jpg'),
         ]);
 
-        $response->assertStatus(500);
+        $response->assertForbidden();
         $this->assertEquals(0, $award->attachments()->count());
     }
 
@@ -670,5 +716,75 @@ class StudentAwardControllerTest extends TestCase
         ])->assertRedirect();
 
         $this->assertEquals(1, $award->attachments()->where('category', 'image')->count());
+    }
+
+    public function test_closed_year_attachment_deletion_requires_reason(): void
+    {
+        $admin = $this->adminUser();
+        $year = AcademicYear::factory()->create();
+        $award = Award::factory()->student()->create([
+            'academic_year_id' => $year->id,
+            'created_by' => $admin->id,
+        ]);
+
+        $this->actingAs($admin)->post(route('awards.students.attachments.store', $award), [
+            'category' => 'image',
+            'file' => UploadedFile::fake()->image('photo.jpg'),
+        ])->assertRedirect();
+
+        $attachment = $award->attachments()->firstOrFail();
+        $year->update(['status' => 'closed', 'closed_at' => now()]);
+
+        $this->actingAs($admin)
+            ->delete(route('awards.students.attachments.destroy', [$award, $attachment]))
+            ->assertSessionHasErrors('reason');
+
+        $this->assertDatabaseHas('attachments', ['id' => $attachment->id]);
+
+        $this->actingAs($admin)
+            ->delete(route('awards.students.attachments.destroy', [$award, $attachment]), [
+                'reason' => 'ลบภาพที่แนบผิดรายการ',
+            ])
+            ->assertRedirect(route('awards.students.show', $award));
+
+        $this->assertDatabaseMissing('attachments', ['id' => $attachment->id]);
+    }
+
+    public function test_closed_year_detail_shows_reason_controls_only_to_override_user(): void
+    {
+        $admin = $this->adminUser();
+        $staff = $this->staffUser();
+        $year = AcademicYear::factory()->create();
+        $adminAward = Award::factory()->student()->create([
+            'academic_year_id' => $year->id,
+            'created_by' => $admin->id,
+        ]);
+        $staffAward = Award::factory()->student()->create([
+            'academic_year_id' => $year->id,
+            'created_by' => $staff->id,
+        ]);
+
+        foreach ([$adminAward, $staffAward] as $award) {
+            app(FileUploadService::class)->uploadFile(
+                UploadedFile::fake()->image("award-{$award->id}.jpg"),
+                'image',
+                $award,
+            );
+        }
+
+        $year->update(['status' => 'closed', 'closed_at' => now()]);
+
+        $this->actingAs($admin)
+            ->get(route('awards.students.show', $adminAward))
+            ->assertOk()
+            ->assertSee('id="studentAwardPhotoReason"', false)
+            ->assertSee('data-confirm-reason-required="true"', false);
+
+        $this->actingAs($staff)
+            ->get(route('awards.students.show', $staffAward))
+            ->assertOk()
+            ->assertSee('บัญชีของคุณไม่มีสิทธิ์เพิ่มหรือลบไฟล์แนบ')
+            ->assertDontSee('id="studentPhotoUpload"', false)
+            ->assertDontSee('data-confirm-reason-required="true"', false);
     }
 }
