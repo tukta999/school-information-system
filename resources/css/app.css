@@ -245,6 +245,14 @@ a:hover { color: var(--clr-primary-hover); }
     padding-left: 2.35rem;
     padding-right: 2.5rem;
 }
+.live-filter-search-control input[type="search"]::-webkit-search-cancel-button,
+.users-search-control input[type="search"]::-webkit-search-cancel-button,
+.personnel-search-control input[type="search"]::-webkit-search-cancel-button,
+.student-award-filter input[type="search"]::-webkit-search-cancel-button,
+.school-award-filter input[type="search"]::-webkit-search-cancel-button {
+    display: none;
+    -webkit-appearance: none;
+}
 .live-filter-clear-query {
     position: absolute;
     right: .35rem;
